@@ -1,0 +1,11 @@
+/.vs/
+/.idea/
+/Binaries/
+/BuildOutput/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+**/Binaries/
+**/Intermediate/
+**/Saved/
+*.sln
