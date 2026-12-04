@@ -1,0 +1,22 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1.0",
+  "FriendlyName": "Mixamo Importer",
+  "Description": "Batch import Mixamo characters and animations.",
+  "Category": "Animation",
+  "EnabledByDefault": false,
+  "Modules": [
+    {
+      "Name": "MixamoImporter",
+      "Type": "Editor",
+      "LoadingPhase": "Default"
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "Interchange",
+      "Enabled": true
+    }
+  ]
+}

@@ -1,0 +1,263 @@
+#include "MixamoImport.h"
+
+#include "Animation/Skeleton.h"
+#include "AssetRegistry/AssetData.h"
+#include "DesktopPlatformModule.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Framework/Commands/UIAction.h"
+#include "Framework/Docking/TabManager.h"
+#include "IDesktopPlatform.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopedSlowTask.h"
+#include "Modules/ModuleManager.h"
+#include "PropertyCustomizationHelpers.h"
+#include "ToolMenus.h"
+#include "UObject/StrongObjectPtr.h"
+#include "Widgets/Docking/SDockTab.h"
+#include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
+#include "Widgets/Input/SMultiLineEditableTextBox.h"
+#include "Widgets/Layout/SBorder.h"
+#include "Widgets/SBoxPanel.h"
+#include "Widgets/SCompoundWidget.h"
+#include "Widgets/Text/STextBlock.h"
+
+#define LOCTEXT_NAMESPACE "MixamoImporter"
+
+namespace
+{
+const FName TabName(TEXT("MixamoImporter"));
+
+class SMixamoImporter : public SCompoundWidget
+{
+public:
+    SLATE_BEGIN_ARGS(SMixamoImporter) {}
+    SLATE_END_ARGS()
+
+    void Construct(const FArguments&)
+    {
+        ChildSlot
+        [
+            SNew(SBorder).Padding(16)
+            [
+                SNew(SVerticalBox)
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [
+                    SNew(STextBlock).Text(LOCTEXT("Source", "Выберите FBX персонажа или укажите готовый скелет."))
+                ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [
+                    SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().AutoWidth()
+                    [
+                        SNew(SButton).Text(LOCTEXT("PickCharacter", "Персонаж FBX")).OnClicked(this, &SMixamoImporter::PickCharacter)
+                    ]
+                    + SHorizontalBox::Slot().FillWidth(1).Padding(8, 0).VAlign(VAlign_Center)
+                    [
+                        SNew(STextBlock)
+                        .Text_Lambda([this] { return FText::FromString(FPaths::GetCleanFilename(Character)); })
+                        .ToolTipText_Lambda([this] { return FText::FromString(Character); })
+                    ]
+                ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [
+                    SNew(SObjectPropertyEntryBox).AllowedClass(USkeleton::StaticClass())
+                    .ObjectPath_Lambda([this] { return SkeletonPath.ToString(); })
+                    .OnObjectChanged_Lambda([this](const FAssetData& Asset)
+                    {
+                        SkeletonPath = Asset.GetSoftObjectPath();
+                        if (Asset.IsValid())
+                        {
+                            Character.Reset();
+                        }
+                    })
+                ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [
+                    SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().AutoWidth()
+                    [
+                        SNew(SButton).Text(LOCTEXT("PickClips", "Анимации FBX")).OnClicked(this, &SMixamoImporter::PickClips)
+                    ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(8, 0)
+                    [
+                        SNew(SButton).Text(LOCTEXT("ClearClips", "Очистить список")).OnClicked_Lambda([this]
+                        {
+                            Clips.Reset();
+                            return FReply::Handled();
+                        })
+                    ]
+                    + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
+                    [
+                        SNew(STextBlock)
+                        .Text_Lambda([this] { return FText::Format(LOCTEXT("ClipCount", "Файлов: {0}"), Clips.Num()); })
+                        .ToolTipText_Lambda([this] { return FText::FromString(FString::Join(Clips, TEXT("\n"))); })
+                    ]
+                ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
+                [
+                    SNew(STextBlock).Text(LOCTEXT("DestinationLabel", "Папка в Content Browser"))
+                ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
+                [
+                    SAssignNew(Destination, SEditableTextBox).Text(FText::FromString(TEXT("/Game/Mixamo")))
+                ]
+                + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
+                [
+                    SNew(SButton).Text(LOCTEXT("Import", "Импортировать"))
+                    .IsEnabled_Lambda([this]
+                    {
+                        return !bImporting && (!Character.IsEmpty() || (SkeletonPath.IsValid() && !Clips.IsEmpty()));
+                    })
+                    .OnClicked(this, &SMixamoImporter::ImportBatch)
+                ]
+                + SVerticalBox::Slot().FillHeight(1)
+                [
+                    SAssignNew(Report, SMultiLineEditableTextBox)
+                    .IsReadOnly(true)
+                    .AutoWrapText(true)
+                    .HintText(LOCTEXT("Report", "Здесь появится результат по каждому файлу."))
+                ]
+            ]
+        ];
+    }
+
+private:
+    bool PickFiles(const FText& Title, bool bMultiple, TArray<FString>& Files) const
+    {
+        IDesktopPlatform* Desktop = FDesktopPlatformModule::Get();
+        if (!Desktop)
+        {
+            Report->SetText(LOCTEXT("PickerUnavailable", "Диалог выбора файлов недоступен."));
+            return false;
+        }
+
+        return Desktop->OpenFileDialog(
+            FSlateApplication::Get().FindBestParentWindowHandleForDialogs(nullptr), Title.ToString(),
+            FPaths::ProjectDir(), FString(), TEXT("FBX (*.fbx)|*.fbx"),
+            bMultiple ? EFileDialogFlags::Multiple : EFileDialogFlags::None, Files);
+    }
+
+    FReply PickCharacter()
+    {
+        TArray<FString> Files;
+        if (PickFiles(LOCTEXT("CharacterDialog", "Выберите FBX персонажа Mixamo"), false, Files) && !Files.IsEmpty())
+        {
+            Character = MoveTemp(Files[0]);
+            SkeletonPath.Reset();
+        }
+        return FReply::Handled();
+    }
+
+    FReply PickClips()
+    {
+        TArray<FString> Files;
+        if (PickFiles(LOCTEXT("ClipsDialog", "Выберите FBX анимаций Mixamo"), true, Files))
+        {
+            Clips = MoveTemp(Files);
+        }
+        return FReply::Handled();
+    }
+
+    FReply ImportBatch()
+    {
+        TGuardValue<bool> Importing(bImporting, true);
+        const FString Target = Destination->GetText().ToString();
+        TArray<FString> Lines;
+        FScopedSlowTask Progress(Clips.Num() + (Character.IsEmpty() ? 0 : 1),
+            LOCTEXT("Progress", "Импорт файлов Mixamo"));
+        Progress.MakeDialog(true);
+
+        TStrongObjectPtr<USkeleton> Skeleton(SkeletonPath.IsValid() ? Cast<USkeleton>(SkeletonPath.TryLoad()) : nullptr);
+        if (!Character.IsEmpty())
+        {
+            Progress.EnterProgressFrame(1, FText::FromString(FPaths::GetCleanFilename(Character)));
+            const MixamoImport::FResult Result = MixamoImport::ImportCharacter(Character, Target);
+            AppendResult(Lines, Character, Result);
+            if (Result.Status == MixamoImport::EStatus::Imported)
+            {
+                Skeleton.Reset(Result.Skeleton);
+            }
+        }
+
+        if (!Clips.IsEmpty() && !Skeleton.IsValid())
+        {
+            Lines.Add(LOCTEXT("NoSkeleton", "Анимации не импортированы. Выберите готовый скелет или импортируйте персонажа.").ToString());
+        }
+        else
+        {
+            for (const FString& Clip : Clips)
+            {
+                if (Progress.ShouldCancel())
+                {
+                    Lines.Add(LOCTEXT("Cancelled", "Импорт оставшихся файлов отменён.").ToString());
+                    break;
+                }
+                Progress.EnterProgressFrame(1, FText::FromString(FPaths::GetCleanFilename(Clip)));
+                AppendResult(Lines, Clip, MixamoImport::ImportAnimation(Clip, Target, Skeleton.Get()));
+            }
+        }
+
+        Report->SetText(FText::FromString(FString::Join(Lines, TEXT("\n\n"))));
+        return FReply::Handled();
+    }
+
+    static void AppendResult(TArray<FString>& Lines, const FString& File, const MixamoImport::FResult& Result)
+    {
+        const FText Status = Result.Status == MixamoImport::EStatus::Imported ? LOCTEXT("Imported", "Готово")
+            : Result.Status == MixamoImport::EStatus::Skipped ? LOCTEXT("Skipped", "Пропуск") : LOCTEXT("Failed", "Ошибка");
+        FString Line = FString::Printf(TEXT("[%s] %s\n%s"),
+            *Status.ToString(), *FPaths::GetCleanFilename(File), *Result.Message.ToString());
+        for (const FString& Path : Result.ObjectPaths)
+        {
+            Line += TEXT("\n") + Path;
+        }
+        Lines.Add(MoveTemp(Line));
+    }
+
+    FString Character;
+    TArray<FString> Clips;
+    FSoftObjectPath SkeletonPath;
+    TSharedPtr<SEditableTextBox> Destination;
+    TSharedPtr<SMultiLineEditableTextBox> Report;
+    bool bImporting = false;
+};
+
+class FMixamoImporterModule : public IModuleInterface
+{
+public:
+    void StartupModule() override
+    {
+        FGlobalTabmanager::Get()->RegisterNomadTabSpawner(TabName, FOnSpawnTab::CreateLambda([](const FSpawnTabArgs&)
+        {
+            return SNew(SDockTab).TabRole(NomadTab)[SNew(SMixamoImporter)];
+        }))
+        .SetDisplayName(LOCTEXT("TabName", "Mixamo Importer"))
+        .SetMenuType(ETabSpawnerMenuType::Hidden);
+
+        UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FMixamoImporterModule::RegisterMenus));
+    }
+
+    void ShutdownModule() override
+    {
+        UToolMenus::UnRegisterStartupCallback(this);
+        UToolMenus::UnregisterOwner(this);
+        FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TabName);
+    }
+
+private:
+    void RegisterMenus()
+    {
+        FToolMenuOwnerScoped Owner(this);
+        UToolMenus::Get()->ExtendMenu(TEXT("LevelEditor.MainMenu.Tools"))
+            ->FindOrAddSection(TEXT("MixamoImporter"))
+            .AddMenuEntry(TabName, LOCTEXT("MenuEntry", "Mixamo Importer"),
+                LOCTEXT("MenuTooltip", "Пакетный импорт персонажей и анимаций Mixamo"), FSlateIcon(),
+                FUIAction(FExecuteAction::CreateLambda([] { FGlobalTabmanager::Get()->TryInvokeTab(TabName); })));
+    }
+};
+}
+
+IMPLEMENT_MODULE(FMixamoImporterModule, MixamoImporter)
+
+#undef LOCTEXT_NAMESPACE

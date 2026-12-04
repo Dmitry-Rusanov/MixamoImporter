@@ -1,0 +1,176 @@
+#include "MixamoImport.h"
+
+#include "Animation/AnimSequence.h"
+#include "Animation/Skeleton.h"
+#include "AssetRegistry/AssetRegistryModule.h"
+#include "AssetRegistry/IAssetRegistry.h"
+#include "Engine/SkeletalMesh.h"
+#include "FileHelpers.h"
+#include "HAL/FileManager.h"
+#include "InterchangeGenericAnimationPipeline.h"
+#include "InterchangeGenericAssetsPipeline.h"
+#include "InterchangeGenericAssetsPipelineSharedSettings.h"
+#include "InterchangeGenericMaterialPipeline.h"
+#include "InterchangeGenericMeshPipeline.h"
+#include "InterchangeGenericTexturePipeline.h"
+#include "InterchangeManager.h"
+#include "InterchangeResult.h"
+#include "InterchangeResultsContainer.h"
+#include "InterchangeSourceData.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "ObjectTools.h"
+#include "UObject/StrongObjectPtr.h"
+
+#define LOCTEXT_NAMESPACE "MixamoImport"
+
+namespace MixamoImport
+{
+namespace
+{
+FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationOnly, USkeleton* Skeleton)
+{
+    FResult Result;
+    if (bAnimationOnly && !IsValid(Skeleton))
+    {
+        Result.Message = LOCTEXT("MissingSkeleton", "Выберите скелет для импорта анимаций.");
+        return Result;
+    }
+
+    if (!FPaths::GetExtension(Filename).Equals(TEXT("fbx"), ESearchCase::IgnoreCase)
+        || !IFileManager::Get().FileExists(*Filename))
+    {
+        Result.Message = LOCTEXT("InvalidFbx", "Укажите существующий файл FBX.");
+        return Result;
+    }
+
+    Destination.TrimStartAndEndInline();
+    while (Destination.RemoveFromEnd(TEXT("/"))) {}
+    const FString AssetName = ObjectTools::SanitizeObjectName(FPaths::GetBaseFilename(Filename));
+    const FString PackageName = Destination / AssetName;
+    if ((Destination != TEXT("/Game") && !Destination.StartsWith(TEXT("/Game/"), ESearchCase::CaseSensitive))
+        || AssetName.IsEmpty() || !FPackageName::IsValidLongPackageName(PackageName))
+    {
+        Result.Message = LOCTEXT("InvalidDestination", "Укажите допустимую папку проекта, например /Game/Mixamo.");
+        return Result;
+    }
+
+    IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+    TArray<FAssetData> ExistingAssets;
+    Registry.GetAssetsByPackageName(FName(*PackageName), ExistingAssets);
+    if (!ExistingAssets.IsEmpty()
+        || FPackageName::DoesPackageExist(PackageName))
+    {
+        Result.Status = EStatus::Skipped;
+        Result.Message = FText::Format(LOCTEXT("ExistingAsset", "Имя уже занято: {0}"), FText::FromString(PackageName));
+        return Result;
+    }
+
+    const TStrongObjectPtr<UInterchangeGenericAssetsPipeline> Pipeline(
+        NewObject<UInterchangeGenericAssetsPipeline>(GetTransientPackage()));
+    Pipeline->bUseSourceNameForAsset = false;
+    Pipeline->AssetName = AssetName;
+
+    auto& Settings = *Pipeline->CommonSkeletalMeshesAndAnimationsProperties;
+    Settings.bImportOnlyAnimations = bAnimationOnly;
+    Settings.bTryAutoSelectSkeleton = false;
+    Settings.Skeleton = Skeleton;
+
+    Pipeline->MeshPipeline->bImportStaticMeshes = false;
+    Pipeline->MeshPipeline->bImportSkeletalMeshes = !bAnimationOnly;
+    Pipeline->MeshPipeline->bUpdateSkeletonReferencePose = false;
+    Pipeline->AnimationPipeline->bImportAnimations = bAnimationOnly;
+    Pipeline->MaterialPipeline->bImportMaterials = !bAnimationOnly;
+    Pipeline->MaterialPipeline->TexturePipeline->bImportTextures = !bAnimationOnly;
+
+    FImportAssetParameters Parameters;
+    Parameters.bIsAutomated = true;
+    Parameters.bReplaceExisting = false;
+    Parameters.DestinationName = AssetName;
+    Parameters.OverridePipelines.Add(FSoftObjectPath(Pipeline.Get()));
+
+    const TStrongObjectPtr<UInterchangeSourceData> Source(
+        UInterchangeManager::CreateSourceData(FPaths::ConvertRelativePathToFull(Filename)));
+    auto Job = UInterchangeManager::GetInterchangeManager().ImportAssetAsync(Destination, Source.Get(), Parameters);
+    Job->WaitUntilDone(true);
+
+    TArray<UPackage*> Packages;
+    for (UObject* Asset : Job->GetImportedObjects())
+    {
+        if (!IsValid(Asset))
+        {
+            continue;
+        }
+
+        Packages.AddUnique(Asset->GetOutermost());
+        Result.ObjectPaths.Add(Asset->GetPathName());
+        if (USkeletalMesh* Mesh = Cast<USkeletalMesh>(Asset))
+        {
+            Result.Mesh = Mesh;
+            Result.Skeleton = Mesh->GetSkeleton();
+        }
+
+        if (UAnimSequence* Animation = Cast<UAnimSequence>(Asset))
+        {
+            Result.Animation = Animation;
+        }
+    }
+
+    TArray<FString> Diagnostics;
+    bool bHasErrors = false;
+    if (const UInterchangeResultsContainer* Messages = Job->GetResults())
+    {
+        for (const UInterchangeResult* Entry : Messages->GetResults())
+        {
+            if (Entry && Entry->GetResultType() != EInterchangeResultType::Success)
+            {
+                bHasErrors |= Entry->GetResultType() == EInterchangeResultType::Error;
+                if (!Entry->GetText().IsEmpty())
+                {
+                    Diagnostics.AddUnique(Entry->GetText().ToString());
+                }
+            }
+        }
+    }
+
+    const bool bExpectedAssets = bAnimationOnly
+        ? Result.Animation && Result.Animation->GetSkeleton() == Skeleton && Result.ObjectPaths.Num() == 1
+        : Result.Mesh && Result.Skeleton;
+    if (bExpectedAssets && !bHasErrors)
+    {
+        if (UEditorLoadingAndSavingUtils::SavePackages(Packages, true))
+        {
+            Result.Status = EStatus::Imported;
+            Result.Message = LOCTEXT("Imported", "Импорт завершён. Ассеты сохранены.");
+        }
+        else
+        {
+            Result.Message = LOCTEXT("SaveFailed", "Ассеты созданы, но сохранение завершилось ошибкой. Проверьте Output Log.");
+        }
+    }
+    else
+    {
+        Result.Message = Result.ObjectPaths.IsEmpty()
+            ? LOCTEXT("ImportFailed", "Interchange не создал ожидаемые ассеты.")
+            : LOCTEXT("PartialImport", "Импорт завершился с ошибкой. Проверьте созданные ассеты в отчёте.");
+    }
+
+    if (!Diagnostics.IsEmpty())
+    {
+        Result.Message = FText::FromString(Result.Message.ToString() + TEXT("\n") + FString::Join(Diagnostics, TEXT("\n")));
+    }
+    return Result;
+}
+}
+
+FResult ImportCharacter(const FString& Filename, const FString& Destination)
+{
+    return ImportFbx(Filename, Destination, false, nullptr);
+}
+
+FResult ImportAnimation(const FString& Filename, const FString& Destination, USkeleton* Skeleton)
+{
+    return ImportFbx(Filename, Destination, true, Skeleton);
+}
+}
+#undef LOCTEXT_NAMESPACE
