@@ -1,4 +1,5 @@
 #include "MixamoImport.h"
+#include "MixamoRetarget.h"
 
 #include "Animation/Skeleton.h"
 #include "AssetRegistry/AssetData.h"
@@ -27,6 +28,7 @@
 namespace
 {
 const FName TabName(TEXT("MixamoImporter"));
+const FName RetargetTabName(TEXT("MixamoRetarget"));
 
 class SMixamoImporter : public SCompoundWidget
 {
@@ -235,6 +237,13 @@ public:
         .SetDisplayName(LOCTEXT("TabName", "Mixamo Importer"))
         .SetMenuType(ETabSpawnerMenuType::Hidden);
 
+        FGlobalTabmanager::Get()->RegisterNomadTabSpawner(RetargetTabName, FOnSpawnTab::CreateLambda([](const FSpawnTabArgs&)
+        {
+            return SNew(SDockTab).TabRole(NomadTab)[MixamoRetarget::MakeEditorPanel()];
+        }))
+        .SetDisplayName(LOCTEXT("RetargetTabName", "Mixamo Retarget"))
+        .SetMenuType(ETabSpawnerMenuType::Hidden);
+
         UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FMixamoImporterModule::RegisterMenus));
     }
 
@@ -243,17 +252,21 @@ public:
         UToolMenus::UnRegisterStartupCallback(this);
         UToolMenus::UnregisterOwner(this);
         FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TabName);
+        FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(RetargetTabName);
     }
 
 private:
     void RegisterMenus()
     {
         FToolMenuOwnerScoped Owner(this);
-        UToolMenus::Get()->ExtendMenu(TEXT("LevelEditor.MainMenu.Tools"))
-            ->FindOrAddSection(TEXT("MixamoImporter"))
-            .AddMenuEntry(TabName, LOCTEXT("MenuEntry", "Mixamo Importer"),
+        FToolMenuSection& Section = UToolMenus::Get()->ExtendMenu(TEXT("LevelEditor.MainMenu.Tools"))
+            ->FindOrAddSection(TEXT("MixamoImporter"));
+        Section.AddMenuEntry(TabName, LOCTEXT("MenuEntry", "Mixamo Importer"),
                 LOCTEXT("MenuTooltip", "Пакетный импорт персонажей и анимаций Mixamo"), FSlateIcon(),
                 FUIAction(FExecuteAction::CreateLambda([] { FGlobalTabmanager::Get()->TryInvokeTab(TabName); })));
+        Section.AddMenuEntry(RetargetTabName, LOCTEXT("RetargetMenuEntry", "Mixamo Retarget"),
+            LOCTEXT("RetargetMenuTooltip", "Пакетный ретаргетинг анимаций Mixamo на Manny или Quinn"), FSlateIcon(),
+            FUIAction(FExecuteAction::CreateLambda([] { FGlobalTabmanager::Get()->TryInvokeTab(RetargetTabName); })));
     }
 };
 }

@@ -91,12 +91,16 @@ bool FMixamoImportEditorTab::RunTest(const FString& Parameters)
         return false;
     }
 
-    const TSharedPtr<SDockTab> Tab = FGlobalTabmanager::Get()->TryInvokeTab(EntryName);
-    if (!TestTrue(TEXT("Registered editor tab opens"), Tab.IsValid()))
+    for (const FName TabId : {EntryName, FName(TEXT("MixamoRetarget"))})
     {
-        return false;
+        TestNotNull(*FString::Printf(TEXT("Menu entry for %s"), *TabId.ToString()), Section->FindEntry(TabId));
+        const TSharedPtr<SDockTab> Tab = FGlobalTabmanager::Get()->TryInvokeTab(TabId);
+        if (!TestTrue(*FString::Printf(TEXT("Opens %s"), *TabId.ToString()), Tab.IsValid()))
+        {
+            return false;
+        }
+        Tab->RequestCloseTab();
     }
-    Tab->RequestCloseTab();
     return true;
 }
 

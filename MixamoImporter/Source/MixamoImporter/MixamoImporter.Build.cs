@@ -9,7 +9,7 @@ public class MixamoImporter : ModuleRules
         {
             "Core", "CoreUObject", "Engine", "UnrealEd", "AssetRegistry",
             "InterchangeCore", "InterchangeEngine", "InterchangePipelines",
-            "DesktopPlatform", "PropertyEditor", "Slate", "SlateCore", "ToolMenus"
+            "IKRig", "IKRigEditor", "ContentBrowser", "DesktopPlatform", "PropertyEditor", "Slate", "SlateCore", "ToolMenus"
         });
     }
 }
