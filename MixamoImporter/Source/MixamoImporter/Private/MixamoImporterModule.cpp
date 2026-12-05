@@ -25,6 +25,13 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/Text/STextBlock.h"
 
+#if WITH_DEV_AUTOMATION_TESTS
+#include "FeedbackContextEditor.h"
+#include "UObject/ObjectSaveContext.h"
+#include "UObject/Package.h"
+#include "Widgets/SWindow.h"
+#endif
+
 #define LOCTEXT_NAMESPACE "MixamoImporter"
 
 namespace
@@ -114,7 +121,7 @@ public:
                     {
                         return !bImporting && (!Character.IsEmpty() || (SkeletonPath.IsValid() && !Clips.IsEmpty()));
                     })
-                    .OnClicked(this, &SMixamoImporter::ImportBatch)
+                    .OnClicked_Lambda([this] { return ImportBatch(); })
                 ]
                 + SVerticalBox::Slot().FillHeight(1)
                 [
@@ -166,13 +173,13 @@ private:
         return FReply::Handled();
     }
 
-    FReply ImportBatch()
+    FReply ImportBatch(FFeedbackContext& Feedback = *GWarn)
     {
         TGuardValue<bool> Importing(bImporting, true);
         const FString Target = Destination->GetText().ToString();
         TArray<FString> Lines;
         FScopedSlowTask Progress(Clips.Num() + (Character.IsEmpty() ? 0 : 1),
-            LOCTEXT("Progress", "Импорт файлов Mixamo"));
+            LOCTEXT("Progress", "Импорт файлов Mixamo"), true, Feedback);
         Progress.MakeDialog(true);
 
         TStrongObjectPtr<USkeleton> Skeleton(SkeletonPath.IsValid() ? Cast<USkeleton>(SkeletonPath.TryLoad()) : nullptr);
@@ -233,6 +240,25 @@ private:
 };
 
 #if WITH_DEV_AUTOMATION_TESTS
+// The editor slow-task widget contains one button when cancellation is enabled.
+static bool ClickSlowTaskCancel(const TSharedRef<SWidget>& Widget)
+{
+    if (Widget->GetType() == TEXT("SButton") && Widget->IsEnabled())
+    {
+        StaticCastSharedRef<SButton>(Widget)->SimulateClick();
+        return true;
+    }
+    FChildren* Children = Widget->GetChildren();
+    for (int32 Index = 0; Index < Children->Num(); ++Index)
+    {
+        if (ClickSlowTaskCancel(Children->GetChildAt(Index)))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMixamoResumeBatch, "MixamoImporter.ResumeBatch",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -250,13 +276,41 @@ bool FMixamoResumeBatch::RunTest(const FString& Parameters)
     Panel->Destination->SetText(FText::FromString(TEXT("/Game/MixamoResume_") + FGuid::NewGuid().ToString(EGuidFormats::Digits)));
     Panel->Character = Model;
     Panel->Clips = {First};
-    Panel->ImportBatch();
+    const bool bClickCancel = FParse::Param(FCommandLine::Get(), TEXT("MixamoTestCancelUI"));
+    bool bClicked = false;
+    FDelegateHandle SavedHandle;
+    if (bClickCancel)
+    {
+        Panel->Clips.Add(Second);
+        const FString FirstPackage = Panel->Destination->GetText().ToString() / FPaths::GetBaseFilename(First);
+        SavedHandle = UPackage::PackageSavedWithContextEvent.AddLambda([&bClicked, FirstPackage](const FString&, UPackage* Package, FObjectPostSaveContext)
+        {
+            if (Package && Package->GetName() == FirstPackage)
+            {
+                const auto Window = FSlateApplication::Get().GetActiveModalWindow();
+                if (Window && Window->GetContent()->GetType() == TEXT("SSlowTaskWidget"))
+                {
+                    bClicked = ClickSlowTaskCancel(Window->GetContent());
+                }
+            }
+        });
+    }
+    // Automation replaces GWarn with a log filter. Use editor feedback for the window test.
+    FFeedbackContextEditor EditorFeedback;
+    FFeedbackContext& Feedback = bClickCancel ? static_cast<FFeedbackContext&>(EditorFeedback) : *GWarn;
+    Panel->ImportBatch(Feedback);
+    if (bClickCancel)
+    {
+        UPackage::PackageSavedWithContextEvent.Remove(SavedHandle);
+        TestTrue(TEXT("Clicked the editor progress Cancel button"), bClicked);
+        TestTrue(TEXT("Panel reported cancellation before the second clip"), Panel->Report->GetText().ToString().Contains(LOCTEXT("Cancelled", "Импорт оставшихся файлов отменён.").ToString()));
+    }
     if (!TestTrue(TEXT("Imported character becomes the selected skeleton"), Panel->SkeletonPath.IsValid() && Panel->Character.IsEmpty()))
     {
         return false;
     }
-    Panel->Clips.Add(Second);
-    Panel->ImportBatch();
+    Panel->Clips.AddUnique(Second);
+    Panel->ImportBatch(Feedback);
     const FString Report = Panel->Report->GetText().ToString();
     TestTrue(TEXT("Existing clip skipped"), Report.Contains(TEXT("[Пропуск] ") + FPaths::GetCleanFilename(First)));
     TestTrue(TEXT("Remaining clip saved"), Report.Contains(TEXT("[Готово] ") + FPaths::GetCleanFilename(Second)));
