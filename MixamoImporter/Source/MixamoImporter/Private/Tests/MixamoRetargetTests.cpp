@@ -6,6 +6,7 @@
 #include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
 #include "Retargeter/IKRetargeter.h"
+#include "Retargeter/IKRetargetChainMapping.h"
 #include "Retargeter/RetargetOps/FKChainsOp.h"
 #include "RetargetEditor/IKRetargeterController.h"
 #include "UObject/StrongObjectPtr.h"
@@ -106,6 +107,12 @@ bool FMixamoRetargetMannequins::RunTest(const FString& Parameters)
     Leg->EnableFK = false;
     TestFalse(TEXT("Disabled leg FK prevents full-body export"), MixamoRetarget::CheckChains(Source, Manny, Profile.Get(), Report).IsEmpty());
     Leg->EnableFK = true;
+    auto* Mapping = FK->GetChainMapping();
+    const FName OriginalLeg = Mapping->GetChainMappedTo(TEXT("LeftLeg"), ERetargetSourceOrTarget::Target);
+    Mapping->SetChainMapping(TEXT("LeftLeg"), TEXT("MissingSourceChain"));
+    TestFalse(TEXT("Stale source chain prevents export"), MixamoRetarget::CheckChains(Source, Manny, Profile.Get(), Report).IsEmpty());
+    TestTrue(TEXT("Stale chain diagnostic"), Report.ToString().Contains(TEXT("MissingSourceChain")));
+    Mapping->SetChainMapping(TEXT("LeftLeg"), OriginalLeg);
     UIKRetargeterController::GetController(Profile.Get())->SetSourceChain(NAME_None, TEXT("LeftLeg"));
     const auto Partial = MixamoRetarget::RetargetBatch(Source, Manny, {First}, Destination / TEXT("Partial"), Profile.Get(), &Report);
     TestTrue(TEXT("Missing leg prevents output"), Partial[0].Status == EStatus::Failed && Partial[0].ObjectPaths.IsEmpty() && Report.ToString().Contains(TEXT("LeftLeg")));

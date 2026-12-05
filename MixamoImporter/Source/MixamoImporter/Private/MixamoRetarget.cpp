@@ -35,6 +35,10 @@ bool ConfigureRig(UIKRigDefinition* Rig, USkeletalMesh* Mesh)
 
 FText ConfigureRetargeter(USkeletalMesh* Source, USkeletalMesh* Target, UIKRetargeter* Retargeter)
 {
+    if (!IsValid(Source) || !IsValid(Target) || !IsValid(Retargeter))
+    {
+        return LOCTEXT("InvalidSetup", "Выберите исходный меш, целевой меш и IK Retargeter.");
+    }
     const TStrongObjectPtr<UIKRigDefinition> SourceRig(NewObject<UIKRigDefinition>());
     const TStrongObjectPtr<UIKRigDefinition> TargetRig(NewObject<UIKRigDefinition>());
     if (!ConfigureRig(SourceRig.Get(), Source) || !ConfigureRig(TargetRig.Get(), Target))
@@ -106,6 +110,10 @@ FText CheckChains(USkeletalMesh* Source, USkeletalMesh* Target, UIKRetargeter* R
         {
             continue;
         }
+        // UE exposes these read-only rig getters through a non-const mapping API.
+        auto* RigMapping = const_cast<FRetargetChainMapping*>(Mapping);
+        const UIKRigDefinition* SourceRig = RigMapping->GetIKRig(ERetargetSourceOrTarget::Source);
+        const UIKRigDefinition* TargetRig = RigMapping->GetIKRig(ERetargetSourceOrTarget::Target);
         for (const FRetargetChainPair& Pair : Mapping->GetChainPairs())
         {
             const auto* Settings = FK->Settings.ChainsToRetarget.FindByPredicate([&Pair](const FRetargetFKChainSettings& Chain)
@@ -116,7 +124,14 @@ FText CheckChains(USkeletalMesh* Source, USkeletalMesh* Target, UIKRetargeter* R
             Lines.Add(FString::Printf(TEXT("%s ← %s%s"), *Pair.TargetChainName.ToString(),
                 Pair.SourceChainName.IsNone() ? TEXT("нет соответствия") : *Pair.SourceChainName.ToString(),
                 bEnabled ? TEXT("") : TEXT(" (FK выключен)")));
-            if (bEnabled && !Pair.SourceChainName.IsNone())
+            const bool bValidPair = SourceRig && TargetRig
+                && SourceRig->GetRetargetChainByName(Pair.SourceChainName)
+                && TargetRig->GetRetargetChainByName(Pair.TargetChainName);
+            if (!Pair.SourceChainName.IsNone() && !bValidPair)
+            {
+                Lines.Last() += TEXT(" (цепочка отсутствует в IK Rig)");
+            }
+            if (bEnabled && bValidPair && !Pair.SourceChainName.IsNone())
             {
                 Mapped.Add(Pair.TargetChainName);
             }

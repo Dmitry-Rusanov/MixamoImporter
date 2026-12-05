@@ -94,3 +94,5 @@
 Для изолированной проверки использован `-ddc=InstalledNoZenLocalFallback`, поскольку тестовый редактор не смог подключиться к локальному Zen DDC. Параметр передавался только в командной строке тестового процесса.
 
 Справка Epic Games — [IK Retarget Batch Operation](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/IKRigEditor/UIKRetargetBatchOperation?application_version=5.8), [параметры Interchange](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/InterchangeEngine/FImportAssetParameters?application_version=5.8), [импорт анимаций](https://dev.epicgames.com/documentation/unreal-engine/interchange-import-reference-in-unreal-engine?application_version=5.8).
+
+Проверка 2026-12-05 после ревью: добавлена проверка существования назначенных цепочек в IK Rig и защита настройки от пустых объектов. Сборка UE 5.8.3 Win64 Development Editor прошла. Тест MixamoImporter.Retarget.Mannequins прошёл с YBot, Manny и Quinn, включая новое устаревшее соответствие MissingSourceChain. Полный набор из девяти тестов подтверждён предыдущим прогоном, после этого исправления повторён тест ретаргетинга.
