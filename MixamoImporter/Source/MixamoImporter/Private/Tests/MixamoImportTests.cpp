@@ -91,7 +91,7 @@ bool FMixamoImportEditorTab::RunTest(const FString& Parameters)
         return false;
     }
 
-    for (const FName TabId : {EntryName, FName(TEXT("MixamoRetarget"))})
+    for (const FName TabId : {EntryName, FName(TEXT("MixamoRetarget")), FName(TEXT("MixamoFbxBrowser"))})
     {
         TestNotNull(*FString::Printf(TEXT("Menu entry for %s"), *TabId.ToString()), Section->FindEntry(TabId));
         const TSharedPtr<SDockTab> Tab = FGlobalTabmanager::Get()->TryInvokeTab(TabId);

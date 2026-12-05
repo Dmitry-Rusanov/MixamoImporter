@@ -5,6 +5,7 @@
   "FriendlyName": "Mixamo Importer",
   "Description": "Batch import and retarget Mixamo characters and animations.",
   "Category": "Animation",
+  "CanContainContent": true,
   "EnabledByDefault": false,
   "Modules": [
     {

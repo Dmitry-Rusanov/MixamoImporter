@@ -28,9 +28,11 @@ namespace MixamoImport
 {
 namespace
 {
-FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationOnly, USkeleton* Skeleton)
+FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationOnly, USkeleton* Skeleton,
+    int32 BrowserTakeCount = INDEX_NONE)
 {
     FResult Result;
+    const bool bImportAnimations = BrowserTakeCount == INDEX_NONE ? bAnimationOnly : BrowserTakeCount > 0;
     if (bAnimationOnly && !IsValid(Skeleton))
     {
         Result.Message = LOCTEXT("MissingSkeleton", "Выберите скелет для импорта анимаций.");
@@ -65,6 +67,25 @@ FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationO
         Result.Message = FText::Format(LOCTEXT("ExistingAsset", "Имя уже занято: {0}"), FText::FromString(PackageName));
         return Result;
     }
+    if (BrowserTakeCount > 1)
+    {
+        // Interchange names multi-take animations individually. Reserve a folder for the batch.
+        Destination = PackageName;
+        Registry.GetAssetsByPath(FName(*Destination), ExistingAssets, true);
+        FString DirectoryOnDisk;
+        TArray<FString> ExistingFiles;
+        if (FPackageName::TryConvertLongPackageNameToFilename(Destination, DirectoryOnDisk))
+        {
+            IFileManager::Get().FindFilesRecursive(ExistingFiles, *DirectoryOnDisk, TEXT("*.uasset"), true, false);
+        }
+        if (!ExistingAssets.IsEmpty() || !ExistingFiles.IsEmpty())
+        {
+            Result.Status = EStatus::Skipped;
+            Result.Message = FText::Format(LOCTEXT("ExistingBatch", "Папка для клипов уже содержит ассеты: {0}"),
+                FText::FromString(Destination));
+            return Result;
+        }
+    }
 
     const TStrongObjectPtr<UInterchangeGenericAssetsPipeline> Pipeline(
         NewObject<UInterchangeGenericAssetsPipeline>(GetTransientPackage()));
@@ -79,7 +100,11 @@ FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationO
     Pipeline->MeshPipeline->bImportStaticMeshes = false;
     Pipeline->MeshPipeline->bImportSkeletalMeshes = !bAnimationOnly;
     Pipeline->MeshPipeline->bUpdateSkeletonReferencePose = false;
-    Pipeline->AnimationPipeline->bImportAnimations = bAnimationOnly;
+    Pipeline->AnimationPipeline->bImportAnimations = bImportAnimations;
+    if (BrowserTakeCount != INDEX_NONE)
+    {
+        Pipeline->AnimationPipeline->AnimationRange = EInterchangeAnimationRange::Timeline;
+    }
     Pipeline->MaterialPipeline->bImportMaterials = !bAnimationOnly;
     Pipeline->MaterialPipeline->TexturePipeline->bImportTextures = !bAnimationOnly;
 
@@ -95,6 +120,8 @@ FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationO
     Job->WaitUntilDone(true);
 
     TArray<UPackage*> Packages;
+    bool bAnimationSkeletonMatches = true;
+    int32 ImportedAnimations = 0;
     for (UObject* Asset : Job->GetImportedObjects())
     {
         if (!IsValid(Asset))
@@ -112,7 +139,9 @@ FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationO
 
         if (UAnimSequence* Animation = Cast<UAnimSequence>(Asset))
         {
+            ++ImportedAnimations;
             Result.Animation = Animation;
+            bAnimationSkeletonMatches &= !bAnimationOnly || Animation->GetSkeleton() == Skeleton;
         }
     }
 
@@ -134,8 +163,9 @@ FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationO
     }
 
     const bool bExpectedAssets = bAnimationOnly
-        ? Result.Animation && Result.Animation->GetSkeleton() == Skeleton && Result.ObjectPaths.Num() == 1
-        : Result.Mesh && Result.Skeleton;
+        ? Result.Animation && bAnimationSkeletonMatches
+            && (BrowserTakeCount == INDEX_NONE ? Result.ObjectPaths.Num() == 1 : ImportedAnimations >= BrowserTakeCount)
+        : Result.Mesh && Result.Skeleton && (!bImportAnimations || ImportedAnimations >= BrowserTakeCount);
     if (bExpectedAssets && !bHasErrors)
     {
         if (UEditorLoadingAndSavingUtils::SavePackages(Packages, true))
@@ -171,6 +201,12 @@ FResult ImportCharacter(const FString& Filename, const FString& Destination)
 FResult ImportAnimation(const FString& Filename, const FString& Destination, USkeleton* Skeleton)
 {
     return ImportFbx(Filename, Destination, true, Skeleton);
+}
+
+FResult ImportBrowserFile(const FString& Filename, const FString& Destination, bool bHasSkinnedMesh,
+    int32 TakeCount, USkeleton* Skeleton)
+{
+    return ImportFbx(Filename, Destination, !bHasSkinnedMesh, bHasSkinnedMesh ? nullptr : Skeleton, TakeCount);
 }
 }
 #undef LOCTEXT_NAMESPACE

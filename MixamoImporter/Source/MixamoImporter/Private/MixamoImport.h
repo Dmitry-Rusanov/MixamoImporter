@@ -27,4 +27,6 @@ struct FResult
 
 FResult ImportCharacter(const FString& Filename, const FString& Destination);
 FResult ImportAnimation(const FString& Filename, const FString& Destination, USkeleton* Skeleton);
+FResult ImportBrowserFile(const FString& Filename, const FString& Destination, bool bHasSkinnedMesh,
+    int32 TakeCount, USkeleton* Skeleton);
 }

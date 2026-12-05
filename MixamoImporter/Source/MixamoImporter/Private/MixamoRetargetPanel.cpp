@@ -47,7 +47,7 @@ public:
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
                 [
-                    SNew(STextBlock).Text(LOCTEXT("Target", "Целевой Skeletal Mesh — Manny или Quinn"))
+                    SNew(STextBlock).Text(LOCTEXT("Target", "Целевой Skeletal Mesh — например Manny, Quinn или UE4 Mannequin"))
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [

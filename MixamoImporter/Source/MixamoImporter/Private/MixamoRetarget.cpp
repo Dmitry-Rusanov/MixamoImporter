@@ -33,6 +33,51 @@ bool ConfigureRig(UIKRigDefinition* Rig, USkeletalMesh* Mesh)
 }
 }
 
+FText ConfigureRetargeter(USkeletalMesh* Source, USkeletalMesh* Target, UIKRetargeter* Retargeter)
+{
+    const TStrongObjectPtr<UIKRigDefinition> SourceRig(NewObject<UIKRigDefinition>());
+    const TStrongObjectPtr<UIKRigDefinition> TargetRig(NewObject<UIKRigDefinition>());
+    if (!ConfigureRig(SourceRig.Get(), Source) || !ConfigureRig(TargetRig.Get(), Target))
+    {
+        return LOCTEXT("UnknownRig", "Unreal не смог автоматически распознать скелеты выбранных мешей.");
+    }
+
+    UIKRigController::GetController(TargetRig.Get())->ApplyAutoFBIK();
+    UIKRetargeterController* Controller = UIKRetargeterController::GetController(Retargeter);
+    Controller->SetIKRig(ERetargetSourceOrTarget::Source, SourceRig.Get());
+    Controller->SetIKRig(ERetargetSourceOrTarget::Target, TargetRig.Get());
+    Controller->SetPreviewMesh(ERetargetSourceOrTarget::Source, Source);
+    Controller->SetPreviewMesh(ERetargetSourceOrTarget::Target, Target);
+    Controller->AddDefaultOps();
+    for (int32 OpIndex = 0; OpIndex < Controller->GetNumRetargetOps(); ++OpIndex)
+    {
+        Controller->RunOpInitialSetup(OpIndex);
+    }
+    Controller->AssignIKRigToAllOps(ERetargetSourceOrTarget::Source, SourceRig.Get());
+    Controller->AssignIKRigToAllOps(ERetargetSourceOrTarget::Target, TargetRig.Get());
+    Controller->AutoMapChains(EAutoMapChainType::Exact, true);
+    const FIKRetargetFKChainsOp* FK = Retargeter->GetFirstRetargetOpOfType<FIKRetargetFKChainsOp>();
+    const FRetargetChainMapping* Mapping = FK ? Controller->GetChainMapping(FK->GetName()) : nullptr;
+    if (!Mapping || !Mapping->GetChainPairs().ContainsByPredicate([](const FRetargetChainPair& Pair)
+        { return !Pair.SourceChainName.IsNone(); }))
+    {
+        const auto ChainNames = [](const UIKRigDefinition* Rig)
+        {
+            TArray<FString> Names;
+            for (const FBoneChain& Chain : UIKRigController::GetController(Rig)->GetRetargetChains())
+            {
+                Names.Add(Chain.ChainName.ToString());
+            }
+            return FText::FromString(FString::Join(Names, TEXT(", ")));
+        };
+        return FText::Format(LOCTEXT("UnmappedChains",
+            "Нет соответствий между цепочками. Mixamo: {0}. Манекен: {1}."),
+            ChainNames(SourceRig.Get()), ChainNames(TargetRig.Get()));
+    }
+    Controller->AutoAlignAllBones(ERetargetSourceOrTarget::Target);
+    return FText::GetEmpty();
+}
+
 TArray<FResult> RetargetBatch(USkeletalMesh* Source, USkeletalMesh* Target,
     const TArray<UAnimSequence*>& Animations, const FString& Destination)
 {
@@ -105,49 +150,12 @@ TArray<FResult> RetargetBatch(USkeletalMesh* Source, USkeletalMesh* Target,
         return Results;
     }
 
-    const TStrongObjectPtr<UIKRigDefinition> SourceRig(NewObject<UIKRigDefinition>());
-    const TStrongObjectPtr<UIKRigDefinition> TargetRig(NewObject<UIKRigDefinition>());
-    if (!ConfigureRig(SourceRig.Get(), Source) || !ConfigureRig(TargetRig.Get(), Target))
-    {
-        FailResults(LOCTEXT("UnknownRig", "Unreal не смог автоматически распознать скелеты выбранных мешей."));
-        return Results;
-    }
-
-    UIKRigController::GetController(TargetRig.Get())->ApplyAutoFBIK();
     const TStrongObjectPtr<UIKRetargeter> Retargeter(NewObject<UIKRetargeter>());
-    UIKRetargeterController* Controller = UIKRetargeterController::GetController(Retargeter.Get());
-    Controller->SetIKRig(ERetargetSourceOrTarget::Source, SourceRig.Get());
-    Controller->SetIKRig(ERetargetSourceOrTarget::Target, TargetRig.Get());
-    Controller->SetPreviewMesh(ERetargetSourceOrTarget::Source, Source);
-    Controller->SetPreviewMesh(ERetargetSourceOrTarget::Target, Target);
-    Controller->AddDefaultOps();
-    for (int32 OpIndex = 0; OpIndex < Controller->GetNumRetargetOps(); ++OpIndex)
+    if (const FText Error = ConfigureRetargeter(Source, Target, Retargeter.Get()); !Error.IsEmpty())
     {
-        Controller->RunOpInitialSetup(OpIndex);
-    }
-    Controller->AssignIKRigToAllOps(ERetargetSourceOrTarget::Source, SourceRig.Get());
-    Controller->AssignIKRigToAllOps(ERetargetSourceOrTarget::Target, TargetRig.Get());
-    Controller->AutoMapChains(EAutoMapChainType::Exact, true);
-    const FIKRetargetFKChainsOp* FK = Retargeter->GetFirstRetargetOpOfType<FIKRetargetFKChainsOp>();
-    const FRetargetChainMapping* Mapping = FK ? Controller->GetChainMapping(FK->GetName()) : nullptr;
-    if (!Mapping || !Mapping->GetChainPairs().ContainsByPredicate([](const FRetargetChainPair& Pair)
-        { return !Pair.SourceChainName.IsNone(); }))
-    {
-        const auto ChainNames = [](const UIKRigDefinition* Rig)
-        {
-            TArray<FString> Names;
-            for (const FBoneChain& Chain : UIKRigController::GetController(Rig)->GetRetargetChains())
-            {
-                Names.Add(Chain.ChainName.ToString());
-            }
-            return FText::FromString(FString::Join(Names, TEXT(", ")));
-        };
-        FailResults(FText::Format(LOCTEXT("UnmappedChains",
-            "Нет соответствий между цепочками. Mixamo: {0}. Манекен: {1}."),
-            ChainNames(SourceRig.Get()), ChainNames(TargetRig.Get())));
+        FailResults(Error);
         return Results;
     }
-    Controller->AutoAlignAllBones(ERetargetSourceOrTarget::Target);
     Inputs.IKRetargetAsset = Retargeter.Get();
 
     for (const FAssetData& Asset : UIKRetargetBatchOperation::RunBatchRetarget(Inputs))

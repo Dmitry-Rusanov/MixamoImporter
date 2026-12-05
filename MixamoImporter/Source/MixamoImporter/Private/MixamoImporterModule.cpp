@@ -1,4 +1,5 @@
 #include "MixamoImport.h"
+#include "MixamoFbxPreview.h"
 #include "MixamoRetarget.h"
 
 #include "Animation/Skeleton.h"
@@ -29,6 +30,7 @@ namespace
 {
 const FName TabName(TEXT("MixamoImporter"));
 const FName RetargetTabName(TEXT("MixamoRetarget"));
+const FName FbxBrowserTabName(TEXT("MixamoFbxBrowser"));
 
 class SMixamoImporter : public SCompoundWidget
 {
@@ -244,6 +246,13 @@ public:
         .SetDisplayName(LOCTEXT("RetargetTabName", "Mixamo Retarget"))
         .SetMenuType(ETabSpawnerMenuType::Hidden);
 
+        FGlobalTabmanager::Get()->RegisterNomadTabSpawner(FbxBrowserTabName, FOnSpawnTab::CreateLambda([](const FSpawnTabArgs&)
+        {
+            return SNew(SDockTab).TabRole(NomadTab)[MixamoFbxBrowser::MakeEditorPanel()];
+        }))
+        .SetDisplayName(LOCTEXT("FbxBrowserTabName", "FBX Browser"))
+        .SetMenuType(ETabSpawnerMenuType::Hidden);
+
         UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FMixamoImporterModule::RegisterMenus));
     }
 
@@ -253,6 +262,7 @@ public:
         UToolMenus::UnregisterOwner(this);
         FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(TabName);
         FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(RetargetTabName);
+        FGlobalTabmanager::Get()->UnregisterNomadTabSpawner(FbxBrowserTabName);
     }
 
 private:
@@ -265,8 +275,11 @@ private:
                 LOCTEXT("MenuTooltip", "Пакетный импорт персонажей и анимаций Mixamo"), FSlateIcon(),
                 FUIAction(FExecuteAction::CreateLambda([] { FGlobalTabmanager::Get()->TryInvokeTab(TabName); })));
         Section.AddMenuEntry(RetargetTabName, LOCTEXT("RetargetMenuEntry", "Mixamo Retarget"),
-            LOCTEXT("RetargetMenuTooltip", "Пакетный ретаргетинг анимаций Mixamo на Manny или Quinn"), FSlateIcon(),
+            LOCTEXT("RetargetMenuTooltip", "Пакетный ретаргетинг анимаций Mixamo на манекен Unreal"), FSlateIcon(),
             FUIAction(FExecuteAction::CreateLambda([] { FGlobalTabmanager::Get()->TryInvokeTab(RetargetTabName); })));
+        Section.AddMenuEntry(FbxBrowserTabName, LOCTEXT("FbxBrowserMenuEntry", "FBX Browser"),
+            LOCTEXT("FbxBrowserMenuTooltip", "Просмотр скелета и анимаций локальных FBX"), FSlateIcon(),
+            FUIAction(FExecuteAction::CreateLambda([] { FGlobalTabmanager::Get()->TryInvokeTab(FbxBrowserTabName); })));
     }
 };
 }
