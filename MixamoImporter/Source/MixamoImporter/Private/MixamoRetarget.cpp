@@ -78,9 +78,71 @@ FText ConfigureRetargeter(USkeletalMesh* Source, USkeletalMesh* Target, UIKRetar
     return FText::GetEmpty();
 }
 
-TArray<FResult> RetargetBatch(USkeletalMesh* Source, USkeletalMesh* Target,
-    const TArray<UAnimSequence*>& Animations, const FString& Destination)
+FText CheckChains(USkeletalMesh* Source, USkeletalMesh* Target, UIKRetargeter* Retargeter, FText& Report)
 {
+    Report = FText::GetEmpty();
+    const auto Matches = [Retargeter](ERetargetSourceOrTarget Side, USkeletalMesh* Mesh)
+    {
+        const USkeletalMesh* Preview = Retargeter->GetPreviewMesh(Side);
+        return IsValid(Mesh) && Mesh->GetSkeleton() && Preview && Preview->GetSkeleton() == Mesh->GetSkeleton();
+    };
+    if (!IsValid(Retargeter) || !Matches(ERetargetSourceOrTarget::Source, Source)
+        || !Matches(ERetargetSourceOrTarget::Target, Target))
+    {
+        return LOCTEXT("ProfileMismatch", "Проверьте исходный и целевой Skeleton в выбранном IK Retargeter.");
+    }
+
+    TArray<FString> Lines;
+    TSet<FName> Mapped;
+    for (const FInstancedStruct& Entry : Retargeter->GetRetargetOps())
+    {
+        const auto* FK = Entry.GetPtr<FIKRetargetFKChainsOp>();
+        if (!FK || !FK->IsEnabled())
+        {
+            continue;
+        }
+        const auto* Mapping = UIKRetargeterController::GetController(Retargeter)->GetChainMapping(FK->GetName());
+        if (!Mapping)
+        {
+            continue;
+        }
+        for (const FRetargetChainPair& Pair : Mapping->GetChainPairs())
+        {
+            const auto* Settings = FK->Settings.ChainsToRetarget.FindByPredicate([&Pair](const FRetargetFKChainSettings& Chain)
+            {
+                return Chain.TargetChainName == Pair.TargetChainName;
+            });
+            const bool bEnabled = Settings && Settings->EnableFK;
+            Lines.Add(FString::Printf(TEXT("%s ← %s%s"), *Pair.TargetChainName.ToString(),
+                Pair.SourceChainName.IsNone() ? TEXT("нет соответствия") : *Pair.SourceChainName.ToString(),
+                bEnabled ? TEXT("") : TEXT(" (FK выключен)")));
+            if (bEnabled && !Pair.SourceChainName.IsNone())
+            {
+                Mapped.Add(Pair.TargetChainName);
+            }
+        }
+    }
+
+    TArray<FString> Missing;
+    for (const TCHAR* Name : {TEXT("Spine"), TEXT("LeftArm"), TEXT("RightArm"), TEXT("LeftLeg"), TEXT("RightLeg")})
+    {
+        if (!Mapped.Contains(FName(Name)))
+        {
+            Missing.Add(Name);
+        }
+    }
+    Report = FText::FromString(FString::Join(Lines, TEXT("\n")));
+    return Missing.IsEmpty() ? FText::GetEmpty() : FText::Format(
+        LOCTEXT("MissingRequired", "Нет обязательных FK-цепочек: {0}."), FText::FromString(FString::Join(Missing, TEXT(", "))));
+}
+
+TArray<FResult> RetargetBatch(USkeletalMesh* Source, USkeletalMesh* Target,
+    const TArray<UAnimSequence*>& Animations, const FString& Destination, UIKRetargeter* Profile, FText* ChainReport)
+{
+    if (ChainReport)
+    {
+        *ChainReport = FText::GetEmpty();
+    }
     TArray<FResult> Results;
     Results.SetNum(Animations.Num());
 
@@ -150,8 +212,18 @@ TArray<FResult> RetargetBatch(USkeletalMesh* Source, USkeletalMesh* Target,
         return Results;
     }
 
-    const TStrongObjectPtr<UIKRetargeter> Retargeter(NewObject<UIKRetargeter>());
-    if (const FText Error = ConfigureRetargeter(Source, Target, Retargeter.Get()); !Error.IsEmpty())
+    const TStrongObjectPtr<UIKRetargeter> Retargeter(Profile ? Profile : NewObject<UIKRetargeter>());
+    FText Error = Profile ? FText::GetEmpty() : ConfigureRetargeter(Source, Target, Retargeter.Get());
+    if (Error.IsEmpty())
+    {
+        FText Report;
+        Error = CheckChains(Source, Target, Retargeter.Get(), Report);
+        if (ChainReport)
+        {
+            *ChainReport = MoveTemp(Report);
+        }
+    }
+    if (!Error.IsEmpty())
     {
         FailResults(Error);
         return Results;

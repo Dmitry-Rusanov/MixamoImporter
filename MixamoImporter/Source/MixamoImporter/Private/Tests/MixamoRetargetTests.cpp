@@ -5,6 +5,10 @@
 #include "Animation/AnimData/IAnimationDataModel.h"
 #include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
+#include "Retargeter/IKRetargeter.h"
+#include "Retargeter/RetargetOps/FKChainsOp.h"
+#include "RetargetEditor/IKRetargeterController.h"
+#include "UObject/StrongObjectPtr.h"
 #include "HAL/PlatformMisc.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/PackageName.h"
@@ -81,6 +85,30 @@ bool FMixamoRetargetMannequins::RunTest(const FString& Parameters)
         TestTrue(TEXT("Repeated output is skipped and mismatched input fails"),
             Repeated.Num() == 2 && Repeated[0].Status == EStatus::Skipped && Repeated[1].Status == EStatus::Failed);
     }
+    TStrongObjectPtr<UIKRetargeter> Profile(NewObject<UIKRetargeter>());
+    if (!TestTrue(TEXT("Prepare a custom profile"), MixamoRetarget::ConfigureRetargeter(Source, Manny, Profile.Get()).IsEmpty()))
+    {
+        return false;
+    }
+    FText Report;
+    const auto Custom = MixamoRetarget::RetargetBatch(Source, Manny, {First}, Destination / TEXT("Custom"), Profile.Get(), &Report);
+    TestTrue(TEXT("Custom profile produces an animation and chain report"), Custom[0].Status == EStatus::Imported && Report.ToString().Contains(TEXT("LeftLeg")));
+    TestFalse(TEXT("Profile rejects swapped source and target"), MixamoRetarget::CheckChains(Manny, Source, Profile.Get(), Report).IsEmpty());
+    auto* FK = Profile->GetFirstRetargetOpOfType<FIKRetargetFKChainsOp>();
+    auto* Leg = FK ? FK->Settings.ChainsToRetarget.FindByPredicate([](const FRetargetFKChainSettings& Chain)
+    {
+        return Chain.TargetChainName == TEXT("LeftLeg");
+    }) : nullptr;
+    if (!TestNotNull(TEXT("Profile has a leg FK setting"), Leg))
+    {
+        return false;
+    }
+    Leg->EnableFK = false;
+    TestFalse(TEXT("Disabled leg FK prevents full-body export"), MixamoRetarget::CheckChains(Source, Manny, Profile.Get(), Report).IsEmpty());
+    Leg->EnableFK = true;
+    UIKRetargeterController::GetController(Profile.Get())->SetSourceChain(NAME_None, TEXT("LeftLeg"));
+    const auto Partial = MixamoRetarget::RetargetBatch(Source, Manny, {First}, Destination / TEXT("Partial"), Profile.Get(), &Report);
+    TestTrue(TEXT("Missing leg prevents output"), Partial[0].Status == EStatus::Failed && Partial[0].ObjectPaths.IsEmpty() && Report.ToString().Contains(TEXT("LeftLeg")));
     return true;
 }
 #endif

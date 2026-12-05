@@ -10,6 +10,7 @@
 #include "Framework/Docking/TabManager.h"
 #include "IDesktopPlatform.h"
 #include "Misc/Paths.h"
+#include "Misc/AutomationTest.h"
 #include "Misc/ScopedSlowTask.h"
 #include "Modules/ModuleManager.h"
 #include "PropertyCustomizationHelpers.h"
@@ -127,6 +128,8 @@ public:
     }
 
 private:
+    friend class FMixamoResumeBatch;
+
     bool PickFiles(const FText& Title, bool bMultiple, TArray<FString>& Files) const
     {
         IDesktopPlatform* Desktop = FDesktopPlatformModule::Get();
@@ -181,6 +184,8 @@ private:
             if (Result.Status == MixamoImport::EStatus::Imported)
             {
                 Skeleton.Reset(Result.Skeleton);
+                SkeletonPath = FSoftObjectPath(Result.Skeleton);
+                Character.Reset();
             }
         }
 
@@ -226,6 +231,38 @@ private:
     TSharedPtr<SMultiLineEditableTextBox> Report;
     bool bImporting = false;
 };
+
+#if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMixamoResumeBatch, "MixamoImporter.ResumeBatch",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FMixamoResumeBatch::RunTest(const FString& Parameters)
+{
+    const FString Model = FPlatformMisc::GetEnvironmentVariable(TEXT("MIXAMO_TEST_MODEL"));
+    const FString First = FPlatformMisc::GetEnvironmentVariable(TEXT("MIXAMO_TEST_CLIP_A"));
+    const FString Second = FPlatformMisc::GetEnvironmentVariable(TEXT("MIXAMO_TEST_CLIP_B"));
+    if (Model.IsEmpty() || First.IsEmpty() || Second.IsEmpty())
+    {
+        AddWarning(TEXT("Set MIXAMO_TEST_MODEL and MIXAMO_TEST_CLIP_A/B to verify batch resume."));
+        return true;
+    }
+    const TSharedRef<SMixamoImporter> Panel = SNew(SMixamoImporter);
+    Panel->Destination->SetText(FText::FromString(TEXT("/Game/MixamoResume_") + FGuid::NewGuid().ToString(EGuidFormats::Digits)));
+    Panel->Character = Model;
+    Panel->Clips = {First};
+    Panel->ImportBatch();
+    if (!TestTrue(TEXT("Imported character becomes the selected skeleton"), Panel->SkeletonPath.IsValid() && Panel->Character.IsEmpty()))
+    {
+        return false;
+    }
+    Panel->Clips.Add(Second);
+    Panel->ImportBatch();
+    const FString Report = Panel->Report->GetText().ToString();
+    TestTrue(TEXT("Existing clip skipped"), Report.Contains(TEXT("[Пропуск] ") + FPaths::GetCleanFilename(First)));
+    TestTrue(TEXT("Remaining clip saved"), Report.Contains(TEXT("[Готово] ") + FPaths::GetCleanFilename(Second)));
+    return true;
+}
+#endif
 
 class FMixamoImporterModule : public IModuleInterface
 {
