@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/8a7373e3-0a16-48b9-bd15-45bcb880c83f
+
 # Mixamo Importer for Unreal Engine
 
 An Unreal Editor plugin for browsing local FBX animations, importing Mixamo characters and motion clips, and batch-retargeting animations to Unreal mannequins.
