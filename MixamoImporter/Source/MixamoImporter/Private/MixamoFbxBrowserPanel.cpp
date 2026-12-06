@@ -354,6 +354,7 @@ public:
                             [
                                 SNew(SCheckBox)
                                 .IsEnabled_Lambda([this] { return MeshViewport && UE4Pose.IsReady(); })
+                                .ToolTipText(LOCTEXT("MannequinTip", "Uses the UE4 Mannequin from the Animation Starter Pack installed in this project."))
                                 .IsChecked_Lambda([this] { return ShowsMesh() ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
                                 .OnCheckStateChanged_Lambda([this](ECheckBoxState State)
                                 {
@@ -611,7 +612,7 @@ private:
         bLoaded = Preview.Open(Filename, Error);
         if (FApp::CanEverRender())
         {
-            USkeletalMesh* Mesh = bLoaded ? LoadBundledUE4Mannequin() : nullptr;
+            USkeletalMesh* Mesh = bLoaded ? LoadUE4Mannequin() : nullptr;
             if (UE4Pose.Prepare(Preview, Mesh) && !MeshViewport)
             {
                 MeshSlot->SetContent(SAssignNew(MeshViewport, SUE4MeshViewport, Mesh));

@@ -19,9 +19,9 @@ struct FUE4PreviewPose::FState
     TArray<FTransform> SourcePose;
 };
 
-USkeletalMesh* LoadBundledUE4Mannequin()
+USkeletalMesh* LoadUE4Mannequin()
 {
-    return LoadObject<USkeletalMesh>(nullptr, TEXT("/MixamoImporter/UE4_Mannequin/Mesh/SK_Mannequin.SK_Mannequin"),
+    return LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/AnimStarterPack/UE4_Mannequin/Mesh/SK_Mannequin.SK_Mannequin"),
         nullptr, LOAD_NoWarn | LOAD_Quiet);
 }
 

@@ -8,7 +8,7 @@ namespace MixamoFbxBrowser
 {
 class FPreview;
 
-USkeletalMesh* LoadBundledUE4Mannequin();
+USkeletalMesh* LoadUE4Mannequin();
 
 class FUE4PreviewPose
 {

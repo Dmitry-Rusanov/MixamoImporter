@@ -34,9 +34,13 @@ Tested with **Unreal Engine 5.8.3 on Windows x64**. You need a C++ toolchain and
 
 1. Open **Tools → FBX Browser** and click **Choose FBX Folder**.
 2. Enter part of a filename in **Search FBX filenames**. The browser also extracts up to 16 frequent tags from filenames. Click a tag to apply it alongside your search and click it again to clear it.
-3. Select a file and preview it with playback, scrubbing, or **Autoplay**. Use **UE4 Mannequin** to switch between the mannequin and the source skeleton.
+3. Select a file and preview its source skeleton with playback, scrubbing, or **Autoplay**. If the project has the Animation Starter Pack installed, use **UE4 Mannequin** to switch to the mannequin preview.
 4. Choose a **Content Browser Folder** or type a project path. The default is `/Game/AnimConverted`. For an animation-only FBX, select a **Compatible Skeleton**.
 5. Click **Import Selected FBX** to import the whole file. For a file with multiple clips, the plugin creates a subfolder named after the FBX.
+
+### Optional mannequin preview
+
+Add Epic's [Animation Starter Pack](https://www.fab.com/listings/98ff449d-79db-4f54-9303-75486c4fb9d9) to the Unreal project through Fab. FBX Browser looks for `/Game/AnimStarterPack/UE4_Mannequin/Mesh/SK_Mannequin`. The plugin ships without the pack, and source-skeleton preview works without it.
 
 ## Import and retarget in batches
 

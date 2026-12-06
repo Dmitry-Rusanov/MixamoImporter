@@ -296,23 +296,22 @@ bool FMixamoFbxPreviewReadOnly::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMixamoBundledUE4Mannequin, "MixamoImporter.FbxBrowser.BundledUE4Mannequin",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMixamoProjectUE4Mannequin, "MixamoImporter.FbxBrowser.ProjectUE4Mannequin",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FMixamoBundledUE4Mannequin::RunTest(const FString& Parameters)
+bool FMixamoProjectUE4Mannequin::RunTest(const FString& Parameters)
 {
     using namespace MixamoFbxBrowser;
-    USkeletalMesh* Mesh = LoadBundledUE4Mannequin();
-    if (!TestNotNull(TEXT("The plugin ships SK_Mannequin"), Mesh))
+    USkeletalMesh* Mesh = LoadUE4Mannequin();
+    if (!Mesh)
     {
-        return false;
+        AddInfo(TEXT("Install the Animation Starter Pack in the project to exercise mannequin preview."));
+        return true;
     }
-    TestTrue(TEXT("Skeleton is bundled in the plugin"),
-        Mesh->GetSkeleton() && Mesh->GetSkeleton()->GetPathName().StartsWith(TEXT("/MixamoImporter/")));
+    TestNotNull(TEXT("The project mannequin has a skeleton"), Mesh->GetSkeleton());
     for (const FSkeletalMaterial& Slot : Mesh->GetMaterials())
     {
-        TestTrue(TEXT("Material is bundled in the plugin"),
-            Slot.MaterialInterface && Slot.MaterialInterface->GetPathName().StartsWith(TEXT("/MixamoImporter/")));
+        TestNotNull(TEXT("The project mannequin material loads"), Slot.MaterialInterface.Get());
     }
 
     const FString Filename = FPlatformMisc::GetEnvironmentVariable(TEXT("MIXAMO_TEST_CLIP_A"));
