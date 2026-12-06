@@ -35,14 +35,14 @@ FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationO
     const bool bImportAnimations = BrowserTakeCount == INDEX_NONE ? bAnimationOnly : BrowserTakeCount > 0;
     if (bAnimationOnly && !IsValid(Skeleton))
     {
-        Result.Message = LOCTEXT("MissingSkeleton", "Выберите скелет для импорта анимаций.");
+        Result.Message = LOCTEXT("MissingSkeleton", "Select a skeleton to import animations.");
         return Result;
     }
 
     if (!FPaths::GetExtension(Filename).Equals(TEXT("fbx"), ESearchCase::IgnoreCase)
         || !IFileManager::Get().FileExists(*Filename))
     {
-        Result.Message = LOCTEXT("InvalidFbx", "Укажите существующий файл FBX.");
+        Result.Message = LOCTEXT("InvalidFbx", "Select an existing FBX file.");
         return Result;
     }
 
@@ -53,7 +53,7 @@ FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationO
     if ((Destination != TEXT("/Game") && !Destination.StartsWith(TEXT("/Game/"), ESearchCase::CaseSensitive))
         || AssetName.IsEmpty() || !FPackageName::IsValidLongPackageName(PackageName))
     {
-        Result.Message = LOCTEXT("InvalidDestination", "Укажите допустимую папку проекта, например /Game/Mixamo.");
+        Result.Message = LOCTEXT("InvalidDestination", "Enter a valid project folder, such as /Game/AnimConverted.");
         return Result;
     }
 
@@ -64,7 +64,7 @@ FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationO
         || FPackageName::DoesPackageExist(PackageName))
     {
         Result.Status = EStatus::Skipped;
-        Result.Message = FText::Format(LOCTEXT("ExistingAsset", "Имя уже занято: {0}"), FText::FromString(PackageName));
+        Result.Message = FText::Format(LOCTEXT("ExistingAsset", "An asset with this name already exists: {0}"), FText::FromString(PackageName));
         return Result;
     }
     if (BrowserTakeCount > 1)
@@ -81,7 +81,7 @@ FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationO
         if (!ExistingAssets.IsEmpty() || !ExistingFiles.IsEmpty())
         {
             Result.Status = EStatus::Skipped;
-            Result.Message = FText::Format(LOCTEXT("ExistingBatch", "Папка для клипов уже содержит ассеты: {0}"),
+            Result.Message = FText::Format(LOCTEXT("ExistingBatch", "The clip folder already contains assets: {0}"),
                 FText::FromString(Destination));
             return Result;
         }
@@ -171,18 +171,18 @@ FResult ImportFbx(const FString& Filename, FString Destination, bool bAnimationO
         if (UEditorLoadingAndSavingUtils::SavePackages(Packages, true))
         {
             Result.Status = EStatus::Imported;
-            Result.Message = LOCTEXT("Imported", "Импорт завершён. Ассеты сохранены.");
+            Result.Message = LOCTEXT("Imported", "Import complete. Assets saved.");
         }
         else
         {
-            Result.Message = LOCTEXT("SaveFailed", "Ассеты созданы, но сохранение завершилось ошибкой. Проверьте Output Log.");
+            Result.Message = LOCTEXT("SaveFailed", "Assets were created, but saving failed. Check the Output Log.");
         }
     }
     else
     {
         Result.Message = Result.ObjectPaths.IsEmpty()
-            ? LOCTEXT("ImportFailed", "Interchange не создал ожидаемые ассеты.")
-            : LOCTEXT("PartialImport", "Импорт завершился с ошибкой. Проверьте созданные ассеты в отчёте.");
+            ? LOCTEXT("ImportFailed", "Interchange did not create the expected assets.")
+            : LOCTEXT("PartialImport", "Import encountered an error. Check the report for the assets that were created.");
     }
 
     if (!Diagnostics.IsEmpty())

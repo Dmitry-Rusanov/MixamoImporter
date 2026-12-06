@@ -38,7 +38,7 @@ public:
                 SNew(SVerticalBox)
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
                 [
-                    SNew(STextBlock).Text(LOCTEXT("Source", "Исходный Skeletal Mesh из Mixamo"))
+                    SNew(STextBlock).Text(LOCTEXT("Source", "Source Mixamo Skeletal Mesh"))
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [
@@ -48,7 +48,7 @@ public:
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
                 [
-                    SNew(STextBlock).Text(LOCTEXT("Target", "Целевой Skeletal Mesh — например Manny, Quinn или UE4 Mannequin"))
+                    SNew(STextBlock).Text(LOCTEXT("Target", "Target Skeletal Mesh (Manny, Quinn, or UE4 Mannequin)"))
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [
@@ -58,7 +58,7 @@ public:
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [
-                    SNew(STextBlock).Text(LOCTEXT("Profile", "IK Retargeter (пусто — автоматическая настройка)"))
+                    SNew(STextBlock).Text(LOCTEXT("Profile", "IK Retargeter (leave blank for automatic setup)"))
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [
@@ -68,7 +68,7 @@ public:
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [
-                    SNew(SButton).Text(LOCTEXT("Check", "Проверить цепочки"))
+                    SNew(SButton).Text(LOCTEXT("Check", "Check Chains"))
                     .IsEnabled_Lambda([this] { return !bRetargeting && SourceMesh.IsValid() && TargetMesh.IsValid(); })
                     .OnClicked_Lambda([this] { return Run(true); })
                 ]
@@ -77,13 +77,13 @@ public:
                     SNew(SHorizontalBox)
                     + SHorizontalBox::Slot().AutoWidth()
                     [
-                        SNew(SButton).Text(LOCTEXT("ReadSelection", "Взять выделение из Content Browser"))
+                        SNew(SButton).Text(LOCTEXT("ReadSelection", "Use Content Browser Selection"))
                         .OnClicked_Lambda([this] { CaptureSelection(); return FReply::Handled(); })
                     ]
                     + SHorizontalBox::Slot().FillWidth(1).Padding(8, 0).VAlign(VAlign_Center)
                     [
                         SNew(STextBlock)
-                        .Text_Lambda([this] { return FText::Format(LOCTEXT("Count", "Клипов: {0}"), Clips.Num()); })
+                        .Text_Lambda([this] { return FText::Format(LOCTEXT("Count", "Clips: {0}"), Clips.Num()); })
                         .ToolTipText_Lambda([this]
                         {
                             TArray<FString> Names;
@@ -97,7 +97,7 @@ public:
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
                 [
-                    SNew(STextBlock).Text(LOCTEXT("Folder", "Папка для новых анимаций"))
+                    SNew(STextBlock).Text(LOCTEXT("Folder", "Output Animation Folder"))
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [
@@ -106,7 +106,7 @@ public:
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
                 [
-                    SNew(SButton).Text(LOCTEXT("Run", "Перенести анимации"))
+                    SNew(SButton).Text(LOCTEXT("Run", "Retarget Animations"))
                     .IsEnabled_Lambda([this]
                     {
                         return !bRetargeting && SourceMesh.IsValid() && TargetMesh.IsValid() && !Clips.IsEmpty();
@@ -145,7 +145,7 @@ private:
         TStrongObjectPtr<UIKRetargeter> Profile(Cast<UIKRetargeter>(ProfilePath.TryLoad()));
         if (!Source || !Target || (!ProfilePath.IsNull() && !Profile))
         {
-            Report->SetText(LOCTEXT("LoadFailed", "Не удалось загрузить выбранные меши или IK Retargeter."));
+            Report->SetText(LOCTEXT("LoadFailed", "Could not load the selected meshes or IK Retargeter."));
             return FReply::Handled();
         }
         FText Chains;

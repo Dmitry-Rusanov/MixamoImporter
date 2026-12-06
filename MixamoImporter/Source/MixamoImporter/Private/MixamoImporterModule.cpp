@@ -55,14 +55,14 @@ public:
                 SNew(SVerticalBox)
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [
-                    SNew(STextBlock).Text(LOCTEXT("Source", "Выберите FBX персонажа или укажите готовый скелет."))
+                    SNew(STextBlock).Text(LOCTEXT("Source", "Select a character FBX or an existing skeleton."))
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [
                     SNew(SHorizontalBox)
                     + SHorizontalBox::Slot().AutoWidth()
                     [
-                        SNew(SButton).Text(LOCTEXT("PickCharacter", "Персонаж FBX")).OnClicked(this, &SMixamoImporter::PickCharacter)
+                        SNew(SButton).Text(LOCTEXT("PickCharacter", "Choose Character FBX")).OnClicked(this, &SMixamoImporter::PickCharacter)
                     ]
                     + SHorizontalBox::Slot().FillWidth(1).Padding(8, 0).VAlign(VAlign_Center)
                     [
@@ -89,11 +89,11 @@ public:
                     SNew(SHorizontalBox)
                     + SHorizontalBox::Slot().AutoWidth()
                     [
-                        SNew(SButton).Text(LOCTEXT("PickClips", "Анимации FBX")).OnClicked(this, &SMixamoImporter::PickClips)
+                        SNew(SButton).Text(LOCTEXT("PickClips", "Choose Animation FBXs")).OnClicked(this, &SMixamoImporter::PickClips)
                     ]
                     + SHorizontalBox::Slot().AutoWidth().Padding(8, 0)
                     [
-                        SNew(SButton).Text(LOCTEXT("ClearClips", "Очистить список")).OnClicked_Lambda([this]
+                        SNew(SButton).Text(LOCTEXT("ClearClips", "Clear List")).OnClicked_Lambda([this]
                         {
                             Clips.Reset();
                             return FReply::Handled();
@@ -102,13 +102,13 @@ public:
                     + SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Center)
                     [
                         SNew(STextBlock)
-                        .Text_Lambda([this] { return FText::Format(LOCTEXT("ClipCount", "Файлов: {0}"), Clips.Num()); })
+                        .Text_Lambda([this] { return FText::Format(LOCTEXT("ClipCount", "Files: {0}"), Clips.Num()); })
                         .ToolTipText_Lambda([this] { return FText::FromString(FString::Join(Clips, TEXT("\n"))); })
                     ]
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
                 [
-                    SNew(STextBlock).Text(LOCTEXT("DestinationLabel", "Папка в Content Browser"))
+                    SNew(STextBlock).Text(LOCTEXT("DestinationLabel", "Content Browser Folder"))
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 8)
                 [
@@ -116,7 +116,7 @@ public:
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 12)
                 [
-                    SNew(SButton).Text(LOCTEXT("Import", "Импортировать"))
+                    SNew(SButton).Text(LOCTEXT("Import", "Import"))
                     .IsEnabled_Lambda([this]
                     {
                         return !bImporting && (!Character.IsEmpty() || (SkeletonPath.IsValid() && !Clips.IsEmpty()));
@@ -128,7 +128,7 @@ public:
                     SAssignNew(Report, SMultiLineEditableTextBox)
                     .IsReadOnly(true)
                     .AutoWrapText(true)
-                    .HintText(LOCTEXT("Report", "Здесь появится результат по каждому файлу."))
+                    .HintText(LOCTEXT("Report", "Results for each file appear here."))
                 ]
             ]
         ];
@@ -142,7 +142,7 @@ private:
         IDesktopPlatform* Desktop = FDesktopPlatformModule::Get();
         if (!Desktop)
         {
-            Report->SetText(LOCTEXT("PickerUnavailable", "Диалог выбора файлов недоступен."));
+            Report->SetText(LOCTEXT("PickerUnavailable", "The file picker is unavailable."));
             return false;
         }
 
@@ -155,7 +155,7 @@ private:
     FReply PickCharacter()
     {
         TArray<FString> Files;
-        if (PickFiles(LOCTEXT("CharacterDialog", "Выберите FBX персонажа Mixamo"), false, Files) && !Files.IsEmpty())
+        if (PickFiles(LOCTEXT("CharacterDialog", "Select a Mixamo character FBX"), false, Files) && !Files.IsEmpty())
         {
             Character = MoveTemp(Files[0]);
             SkeletonPath.Reset();
@@ -166,7 +166,7 @@ private:
     FReply PickClips()
     {
         TArray<FString> Files;
-        if (PickFiles(LOCTEXT("ClipsDialog", "Выберите FBX анимаций Mixamo"), true, Files))
+        if (PickFiles(LOCTEXT("ClipsDialog", "Select Mixamo animation FBX files"), true, Files))
         {
             Clips = MoveTemp(Files);
         }
@@ -179,7 +179,7 @@ private:
         const FString Target = Destination->GetText().ToString();
         TArray<FString> Lines;
         FScopedSlowTask Progress(Clips.Num() + (Character.IsEmpty() ? 0 : 1),
-            LOCTEXT("Progress", "Импорт файлов Mixamo"), true, Feedback);
+            LOCTEXT("Progress", "Importing Mixamo files"), true, Feedback);
         Progress.MakeDialog(true);
 
         TStrongObjectPtr<USkeleton> Skeleton(SkeletonPath.IsValid() ? Cast<USkeleton>(SkeletonPath.TryLoad()) : nullptr);
@@ -198,7 +198,7 @@ private:
 
         if (!Clips.IsEmpty() && !Skeleton.IsValid())
         {
-            Lines.Add(LOCTEXT("NoSkeleton", "Анимации не импортированы. Выберите готовый скелет или импортируйте персонажа.").ToString());
+            Lines.Add(LOCTEXT("NoSkeleton", "Animations were skipped. Select an existing skeleton or import a character.").ToString());
         }
         else
         {
@@ -206,7 +206,7 @@ private:
             {
                 if (Progress.ShouldCancel())
                 {
-                    Lines.Add(LOCTEXT("Cancelled", "Импорт оставшихся файлов отменён.").ToString());
+                    Lines.Add(LOCTEXT("Cancelled", "Import of the remaining files was canceled.").ToString());
                     break;
                 }
                 Progress.EnterProgressFrame(1, FText::FromString(FPaths::GetCleanFilename(Clip)));
@@ -220,8 +220,8 @@ private:
 
     static void AppendResult(TArray<FString>& Lines, const FString& File, const MixamoImport::FResult& Result)
     {
-        const FText Status = Result.Status == MixamoImport::EStatus::Imported ? LOCTEXT("Imported", "Готово")
-            : Result.Status == MixamoImport::EStatus::Skipped ? LOCTEXT("Skipped", "Пропуск") : LOCTEXT("Failed", "Ошибка");
+        const FText Status = Result.Status == MixamoImport::EStatus::Imported ? LOCTEXT("Imported", "Imported")
+            : Result.Status == MixamoImport::EStatus::Skipped ? LOCTEXT("Skipped", "Skipped") : LOCTEXT("Failed", "Failed");
         FString Line = FString::Printf(TEXT("[%s] %s\n%s"),
             *Status.ToString(), *FPaths::GetCleanFilename(File), *Result.Message.ToString());
         for (const FString& Path : Result.ObjectPaths)
@@ -303,7 +303,7 @@ bool FMixamoResumeBatch::RunTest(const FString& Parameters)
     {
         UPackage::PackageSavedWithContextEvent.Remove(SavedHandle);
         TestTrue(TEXT("Clicked the editor progress Cancel button"), bClicked);
-        TestTrue(TEXT("Panel reported cancellation before the second clip"), Panel->Report->GetText().ToString().Contains(LOCTEXT("Cancelled", "Импорт оставшихся файлов отменён.").ToString()));
+        TestTrue(TEXT("Panel reported cancellation before the second clip"), Panel->Report->GetText().ToString().Contains(LOCTEXT("Cancelled", "Import of the remaining files was canceled.").ToString()));
     }
     if (!TestTrue(TEXT("Imported character becomes the selected skeleton"), Panel->SkeletonPath.IsValid() && Panel->Character.IsEmpty()))
     {
@@ -312,8 +312,8 @@ bool FMixamoResumeBatch::RunTest(const FString& Parameters)
     Panel->Clips.AddUnique(Second);
     Panel->ImportBatch(Feedback);
     const FString Report = Panel->Report->GetText().ToString();
-    TestTrue(TEXT("Existing clip skipped"), Report.Contains(TEXT("[Пропуск] ") + FPaths::GetCleanFilename(First)));
-    TestTrue(TEXT("Remaining clip saved"), Report.Contains(TEXT("[Готово] ") + FPaths::GetCleanFilename(Second)));
+    TestTrue(TEXT("Existing clip skipped"), Report.Contains(TEXT("[Skipped] ") + FPaths::GetCleanFilename(First)));
+    TestTrue(TEXT("Remaining clip saved"), Report.Contains(TEXT("[Imported] ") + FPaths::GetCleanFilename(Second)));
     return true;
 }
 #endif
@@ -363,13 +363,13 @@ private:
         FToolMenuSection& Section = UToolMenus::Get()->ExtendMenu(TEXT("LevelEditor.MainMenu.Tools"))
             ->FindOrAddSection(TEXT("MixamoImporter"));
         Section.AddMenuEntry(TabName, LOCTEXT("MenuEntry", "Mixamo Importer"),
-                LOCTEXT("MenuTooltip", "Пакетный импорт персонажей и анимаций Mixamo"), FSlateIcon(),
+                LOCTEXT("MenuTooltip", "Batch import Mixamo characters and animations"), FSlateIcon(),
                 FUIAction(FExecuteAction::CreateLambda([] { FGlobalTabmanager::Get()->TryInvokeTab(TabName); })));
         Section.AddMenuEntry(RetargetTabName, LOCTEXT("RetargetMenuEntry", "Mixamo Retarget"),
-            LOCTEXT("RetargetMenuTooltip", "Пакетный ретаргетинг анимаций Mixamo на манекен Unreal"), FSlateIcon(),
+            LOCTEXT("RetargetMenuTooltip", "Batch retarget Mixamo animations to an Unreal mannequin"), FSlateIcon(),
             FUIAction(FExecuteAction::CreateLambda([] { FGlobalTabmanager::Get()->TryInvokeTab(RetargetTabName); })));
         Section.AddMenuEntry(FbxBrowserTabName, LOCTEXT("FbxBrowserMenuEntry", "FBX Browser"),
-            LOCTEXT("FbxBrowserMenuTooltip", "Просмотр скелета и анимаций локальных FBX"), FSlateIcon(),
+            LOCTEXT("FbxBrowserMenuTooltip", "Browse local FBX files and preview skeletons and animations"), FSlateIcon(),
             FUIAction(FExecuteAction::CreateLambda([] { FGlobalTabmanager::Get()->TryInvokeTab(FbxBrowserTabName); })));
     }
 };

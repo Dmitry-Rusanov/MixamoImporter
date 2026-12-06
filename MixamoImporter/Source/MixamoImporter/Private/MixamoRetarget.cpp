@@ -37,13 +37,13 @@ FText ConfigureRetargeter(USkeletalMesh* Source, USkeletalMesh* Target, UIKRetar
 {
     if (!IsValid(Source) || !IsValid(Target) || !IsValid(Retargeter))
     {
-        return LOCTEXT("InvalidSetup", "Выберите исходный меш, целевой меш и IK Retargeter.");
+        return LOCTEXT("InvalidSetup", "Select a source mesh, target mesh, and IK Retargeter.");
     }
     const TStrongObjectPtr<UIKRigDefinition> SourceRig(NewObject<UIKRigDefinition>());
     const TStrongObjectPtr<UIKRigDefinition> TargetRig(NewObject<UIKRigDefinition>());
     if (!ConfigureRig(SourceRig.Get(), Source) || !ConfigureRig(TargetRig.Get(), Target))
     {
-        return LOCTEXT("UnknownRig", "Unreal не смог автоматически распознать скелеты выбранных мешей.");
+        return LOCTEXT("UnknownRig", "Unreal could not automatically recognize the skeletons of the selected meshes.");
     }
 
     UIKRigController::GetController(TargetRig.Get())->ApplyAutoFBIK();
@@ -75,7 +75,7 @@ FText ConfigureRetargeter(USkeletalMesh* Source, USkeletalMesh* Target, UIKRetar
             return FText::FromString(FString::Join(Names, TEXT(", ")));
         };
         return FText::Format(LOCTEXT("UnmappedChains",
-            "Нет соответствий между цепочками. Mixamo: {0}. Манекен: {1}."),
+            "No chain mappings were found. Mixamo: {0}. Mannequin: {1}."),
             ChainNames(SourceRig.Get()), ChainNames(TargetRig.Get()));
     }
     Controller->AutoAlignAllBones(ERetargetSourceOrTarget::Target);
@@ -93,7 +93,7 @@ FText CheckChains(USkeletalMesh* Source, USkeletalMesh* Target, UIKRetargeter* R
     if (!IsValid(Retargeter) || !Matches(ERetargetSourceOrTarget::Source, Source)
         || !Matches(ERetargetSourceOrTarget::Target, Target))
     {
-        return LOCTEXT("ProfileMismatch", "Проверьте исходный и целевой Skeleton в выбранном IK Retargeter.");
+        return LOCTEXT("ProfileMismatch", "Check the source and target skeletons in the selected IK Retargeter.");
     }
 
     TArray<FString> Lines;
@@ -122,14 +122,14 @@ FText CheckChains(USkeletalMesh* Source, USkeletalMesh* Target, UIKRetargeter* R
             });
             const bool bEnabled = Settings && Settings->EnableFK;
             Lines.Add(FString::Printf(TEXT("%s ← %s%s"), *Pair.TargetChainName.ToString(),
-                Pair.SourceChainName.IsNone() ? TEXT("нет соответствия") : *Pair.SourceChainName.ToString(),
-                bEnabled ? TEXT("") : TEXT(" (FK выключен)")));
+                Pair.SourceChainName.IsNone() ? TEXT("unmapped") : *Pair.SourceChainName.ToString(),
+                bEnabled ? TEXT("") : TEXT(" (FK disabled)")));
             const bool bValidPair = SourceRig && TargetRig
                 && SourceRig->GetRetargetChainByName(Pair.SourceChainName)
                 && TargetRig->GetRetargetChainByName(Pair.TargetChainName);
             if (!Pair.SourceChainName.IsNone() && !bValidPair)
             {
-                Lines.Last() += TEXT(" (цепочка отсутствует в IK Rig)");
+                Lines.Last() += TEXT(" (chain missing from IK Rig)");
             }
             if (bEnabled && bValidPair && !Pair.SourceChainName.IsNone())
             {
@@ -148,7 +148,7 @@ FText CheckChains(USkeletalMesh* Source, USkeletalMesh* Target, UIKRetargeter* R
     }
     Report = FText::FromString(FString::Join(Lines, TEXT("\n")));
     return Missing.IsEmpty() ? FText::GetEmpty() : FText::Format(
-        LOCTEXT("MissingRequired", "Нет обязательных FK-цепочек: {0}."), FText::FromString(FString::Join(Missing, TEXT(", "))));
+        LOCTEXT("MissingRequired", "Missing required FK chains: {0}."), FText::FromString(FString::Join(Missing, TEXT(", "))));
 }
 
 TArray<FResult> RetargetBatch(USkeletalMesh* Source, USkeletalMesh* Target,
@@ -175,7 +175,7 @@ TArray<FResult> RetargetBatch(USkeletalMesh* Source, USkeletalMesh* Target,
     if (!IsValid(Source) || !IsValid(Target) || !Source->GetSkeleton() || !Target->GetSkeleton()
         || Source->GetSkeleton() == Target->GetSkeleton())
     {
-        FailResults(LOCTEXT("InvalidMeshes", "Выберите исходный меш Mixamo и целевой меш с другим Skeleton."));
+        FailResults(LOCTEXT("InvalidMeshes", "Select a Mixamo source mesh and a target mesh with a different skeleton."));
         return Results;
     }
 
@@ -184,7 +184,7 @@ TArray<FResult> RetargetBatch(USkeletalMesh* Source, USkeletalMesh* Target,
     if ((Folder != TEXT("/Game") && !Folder.StartsWith(TEXT("/Game/"), ESearchCase::CaseSensitive))
         || !FPackageName::IsValidLongPackageName(Folder / TEXT("TestAsset")))
     {
-        FailResults(LOCTEXT("InvalidFolder", "Укажите допустимую папку проекта, например /Game/Mixamo/Retargeted."));
+        FailResults(LOCTEXT("InvalidFolder", "Enter a valid project folder, such as /Game/Mixamo/Retargeted."));
         return Results;
     }
 
@@ -204,7 +204,7 @@ TArray<FResult> RetargetBatch(USkeletalMesh* Source, USkeletalMesh* Target,
         FResult& Result = Results[Index];
         if (!IsValid(Animation) || Animation->GetSkeleton() != Source->GetSkeleton())
         {
-            Result.Message = LOCTEXT("WrongSkeleton", "Клип должен использовать Skeleton выбранного меша Mixamo.");
+            Result.Message = LOCTEXT("WrongSkeleton", "The clip must use the selected Mixamo mesh's skeleton.");
             continue;
         }
 
@@ -215,7 +215,7 @@ TArray<FResult> RetargetBatch(USkeletalMesh* Source, USkeletalMesh* Target,
         if (!Existing.IsEmpty() || FPackageName::DoesPackageExist(PackageName) || Pending.Contains(PackageKey))
         {
             Result.Status = EStatus::Skipped;
-            Result.Message = FText::Format(LOCTEXT("Collision", "Имя уже занято: {0}"), FText::FromString(PackageName));
+            Result.Message = FText::Format(LOCTEXT("Collision", "An asset with this name already exists: {0}"), FText::FromString(PackageName));
             continue;
         }
 
@@ -258,21 +258,21 @@ TArray<FResult> RetargetBatch(USkeletalMesh* Source, USkeletalMesh* Target,
         Result.ObjectPaths.Add(Animation->GetPathName());
         if (Animation->GetSkeleton() != Target->GetSkeleton() || Animation->GetDataModel()->GetNumBoneTracks() == 0)
         {
-            Result.Message = LOCTEXT("InvalidAnimation", "Созданный клип не содержит ожидаемых треков целевого скелета.");
+            Result.Message = LOCTEXT("InvalidAnimation", "The generated clip does not contain the expected target skeleton tracks.");
         }
         else if (!UEditorLoadingAndSavingUtils::SavePackages({Animation->GetOutermost()}, true))
         {
-            Result.Message = LOCTEXT("SaveFailed", "Клип создан, но не удалось его сохранить.");
+            Result.Message = LOCTEXT("SaveFailed", "The clip was created, but could not be saved.");
         }
         else
         {
             Result.Animation = Animation;
             Result.Status = EStatus::Imported;
-            Result.Message = LOCTEXT("Saved", "Ретаргетинг завершён. Клип сохранён.");
+            Result.Message = LOCTEXT("Saved", "Retargeting complete. The clip was saved.");
         }
     }
 
-    FailResults(LOCTEXT("NoOutput", "IK Retargeter не вернул ожидаемый клип. Подробности в Output Log."));
+    FailResults(LOCTEXT("NoOutput", "The IK Retargeter did not return the expected clip. Check the Output Log."));
     return Results;
 }
 }

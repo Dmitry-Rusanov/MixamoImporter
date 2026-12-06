@@ -122,7 +122,7 @@ bool FPreview::Open(const FString& Filename, FText& Error)
     Loaded->Manager = FbxManager::Create();
     if (!Loaded->Manager)
     {
-        Error = LOCTEXT("SdkUnavailable", "Не удалось запустить FBX SDK.");
+        Error = LOCTEXT("SdkUnavailable", "Could not initialize the FBX SDK.");
         return false;
     }
 
@@ -135,7 +135,7 @@ bool FPreview::Open(const FString& Filename, FText& Error)
     if (!Importer->Initialize(TCHAR_TO_UTF8(*AbsolutePath), -1, Settings)
         || !Importer->IsFBX() || !Importer->Import(Loaded->Data))
     {
-        Error = FText::Format(LOCTEXT("ReadError", "Не удалось прочитать FBX. {0}"),
+        Error = FText::Format(LOCTEXT("ReadError", "Could not read the FBX file. {0}"),
             FText::FromString(UTF8_TO_TCHAR(Importer->GetStatus().GetErrorString())));
         return false;
     }
@@ -157,7 +157,7 @@ bool FPreview::Open(const FString& Filename, FText& Error)
     Loaded->ReadHierarchy(Loaded->Data->GetRootNode(), INDEX_NONE);
     if (Loaded->Bones.IsEmpty())
     {
-        Error = LOCTEXT("NoBones", "В FBX не найдены кости для предпросмотра.");
+        Error = LOCTEXT("NoBones", "No bones were found in the FBX file for preview.");
         return false;
     }
     Loaded->ReadTakes();

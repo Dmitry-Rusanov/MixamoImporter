@@ -254,11 +254,11 @@ public:
                     SNew(SHorizontalBox)
                     + SHorizontalBox::Slot().AutoWidth()
                     [
-                        SNew(SButton).Text(LOCTEXT("ChooseFolder", "Выбрать папку с FBX")).OnClicked(this, &SFbxBrowser::ChooseFolder)
+                        SNew(SButton).Text(LOCTEXT("ChooseFolder", "Choose FBX Folder")).OnClicked(this, &SFbxBrowser::ChooseFolder)
                     ]
                     + SHorizontalBox::Slot().AutoWidth().Padding(8, 0)
                     [
-                        SNew(SButton).Text(LOCTEXT("Refresh", "Обновить"))
+                        SNew(SButton).Text(LOCTEXT("Refresh", "Refresh"))
                         .IsEnabled_Lambda([this] { return !Folder.IsEmpty(); })
                         .OnClicked_Lambda([this] { Refresh(); return FReply::Handled(); })
                     ]
@@ -278,7 +278,7 @@ public:
                         + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
                         [
                             SNew(SSearchBox)
-                            .HintText(LOCTEXT("SearchFiles", "Поиск по имени FBX"))
+                            .HintText(LOCTEXT("SearchFiles", "Search FBX filenames"))
                             .OnTextChanged_Lambda([this](const FText& Text)
                             {
                                 SearchText = Text.ToString();
@@ -302,7 +302,7 @@ public:
                         + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
                         [
                             SNew(STextBlock)
-                            .Text(LOCTEXT("NoSearchResults", "Подходящих файлов FBX нет."))
+                            .Text(LOCTEXT("NoSearchResults", "No matching FBX files."))
                             .Visibility_Lambda([this]
                             {
                                 return !Files.IsEmpty() && VisibleFiles.IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed;
@@ -346,7 +346,7 @@ public:
                                         {
                                             return FText::FromString(*Takes[TakeIndex]);
                                         }
-                                        return bLoaded ? LOCTEXT("StaticPose", "Исходная поза") : LOCTEXT("SelectFile", "Выберите FBX из списка");
+                                        return bLoaded ? LOCTEXT("StaticPose", "Reference Pose") : LOCTEXT("SelectFile", "Select an FBX file from the list");
                                     })
                                 ]
                             ]
@@ -361,7 +361,7 @@ public:
                                     SetTime(Time);
                                 })
                                 [
-                                    SNew(STextBlock).Text(LOCTEXT("Mannequin", "Манекен UE4"))
+                                    SNew(STextBlock).Text(LOCTEXT("Mannequin", "UE4 Mannequin"))
                                 ]
                             ]
                         ]
@@ -385,7 +385,7 @@ public:
                             + SHorizontalBox::Slot().AutoWidth()
                             [
                                 SNew(SButton)
-                                .Text_Lambda([this] { return bPlaying ? LOCTEXT("Pause", "Пауза") : LOCTEXT("Play", "Воспроизвести"); })
+                                .Text_Lambda([this] { return bPlaying ? LOCTEXT("Pause", "Pause") : LOCTEXT("Play", "Play"); })
                                 .IsEnabled_Lambda([this] { return Duration() > 0; })
                                 .OnClicked(this, &SFbxBrowser::PlayPause)
                             ]
@@ -395,7 +395,7 @@ public:
                                 .IsChecked_Lambda([this] { return bAutoPlay ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
                                 .OnCheckStateChanged(this, &SFbxBrowser::SetAutoPlay)
                                 [
-                                    SNew(STextBlock).Text(LOCTEXT("AutoPlay", "Автовоспроизведение"))
+                                    SNew(STextBlock).Text(LOCTEXT("AutoPlay", "Autoplay"))
                                 ]
                             ]
                             + SHorizontalBox::Slot().FillWidth(1).Padding(8, 0).VAlign(VAlign_Center)
@@ -420,7 +420,7 @@ public:
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 8, 0, 0)
                 [
-                    SNew(STextBlock).Text(LOCTEXT("DestinationLabel", "Папка в Content Browser"))
+                    SNew(STextBlock).Text(LOCTEXT("DestinationLabel", "Content Browser Folder"))
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 4)
                 [
@@ -435,7 +435,7 @@ public:
                         .OnGetMenuContent(this, &SFbxBrowser::MakeDestinationPicker)
                         .ButtonContent()
                         [
-                            SNew(STextBlock).Text(LOCTEXT("ChooseDestination", "Выбрать папку"))
+                            SNew(STextBlock).Text(LOCTEXT("ChooseDestination", "Choose Folder"))
                         ]
                     ]
                 ]
@@ -445,7 +445,7 @@ public:
                     .Visibility_Lambda([this] { return NeedsSkeleton() ? EVisibility::Visible : EVisibility::Collapsed; })
                     + SHorizontalBox::Slot().AutoWidth().Padding(0, 0, 8, 0).VAlign(VAlign_Center)
                     [
-                        SNew(STextBlock).Text(LOCTEXT("SkeletonLabel", "Совместимый Skeleton"))
+                        SNew(STextBlock).Text(LOCTEXT("SkeletonLabel", "Compatible Skeleton"))
                     ]
                     + SHorizontalBox::Slot().FillWidth(1)
                     [
@@ -456,8 +456,8 @@ public:
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
                 [
-                    SNew(SButton).Text(LOCTEXT("Import", "Импортировать выбранный FBX"))
-                    .ToolTipText(LOCTEXT("ImportTip", "Импортирует весь FBX. Список клипов управляет предпросмотром."))
+                    SNew(SButton).Text(LOCTEXT("Import", "Import Selected FBX"))
+                    .ToolTipText(LOCTEXT("ImportTip", "Imports the entire FBX file. The clip list controls the preview."))
                     .IsEnabled_Lambda([this]
                     {
                         return bLoaded && !bImporting && (Preview.HasSkinnedMesh() || (NeedsSkeleton() && SkeletonPath.IsValid()));
@@ -481,7 +481,7 @@ private:
         FString Chosen;
         if (IDesktopPlatform* Desktop = FDesktopPlatformModule::Get();
             Desktop && Desktop->OpenDirectoryDialog(FSlateApplication::Get().FindBestParentWindowHandleForDialogs(nullptr),
-                LOCTEXT("FolderDialog", "Выберите папку с FBX").ToString(), Folder.IsEmpty() ? FPaths::ProjectDir() : Folder, Chosen))
+                LOCTEXT("FolderDialog", "Choose a folder containing FBX files").ToString(), Folder.IsEmpty() ? FPaths::ProjectDir() : Folder, Chosen))
         {
             if (Folder != Chosen)
             {
@@ -526,7 +526,7 @@ private:
         }
         else if (Files.IsEmpty())
         {
-            Report->SetText(LOCTEXT("EmptyFolder", "В выбранной папке и её подпапках нет файлов FBX."));
+            Report->SetText(LOCTEXT("EmptyFolder", "No FBX files were found in this folder or its subfolders."));
         }
     }
 

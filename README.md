@@ -1,124 +1,54 @@
-# Mixamo Importer для Unreal Engine 5
+# Mixamo Importer for Unreal Engine
 
-Редакторский плагин для пакетного импорта локальных FBX из Mixamo. Первая проверенная среда — Unreal Engine 5.8.3 на Windows x64. Дескриптор не фиксирует версию Unreal. Исходники собираются инструментами установленной версии движка.
+An Unreal Editor plugin for browsing local FBX animations, importing Mixamo characters and motion clips, and batch-retargeting animations to Unreal mannequins.
 
-## Установка плагина из исходников
+[![FBX Browser demo showing animation preview in Unreal Editor](docs/media/fbx-browser-demo.jpg)](docs/media/fbx-browser-demo.mp4)
 
-1. Закройте Unreal Editor для проекта, в который устанавливаете плагин. Для сборки нужны C++ toolchain и Windows SDK, настроенные для вашей версии Unreal Engine.
-2. Создайте `Plugins/MixamoImporter` рядом с файлом проекта `.uproject`. Из папки `MixamoImporter` этого репозитория скопируйте туда `MixamoImporter.uplugin`, `Source` и `Content`. Папку `Config` скопируйте, если она есть в исходной поставке.
-3. Соберите редакторскую цель принимающего проекта в конфигурации **Development Editor | Win64**. Для `TestProject` выполните в PowerShell:
+[Watch the FBX Browser demo (MP4)](docs/media/fbx-browser-demo.mp4). The recording shows the original Russian interface. The current build uses English labels.
+
+## Features
+
+| Unreal Editor menu | What you can do |
+| --- | --- |
+| **Tools → FBX Browser** | Scan a folder and its subfolders, search filenames, filter by automatically generated tags, and preview animation before import. |
+| **Tools → Mixamo Importer** | Import a Mixamo character and a batch of animation clips, or import clips onto an existing skeleton. |
+| **Tools → Mixamo Retarget** | Check IK chain mappings and batch-retarget imported animations to Manny, Quinn, or the UE4 Mannequin. |
+
+## Install from source
+
+Tested with **Unreal Engine 5.8.3 on Windows x64**. You need a C++ toolchain and Windows SDK compatible with your Unreal Engine installation.
+
+1. Close Unreal Editor.
+2. Copy the repository's `MixamoImporter` plugin folder into your project's `Plugins` folder. The descriptor should be at `<Project>/Plugins/MixamoImporter/MixamoImporter.uplugin`.
+3. Build your project's editor target in **Development Editor | Win64**. Use the editor target name declared under `Source` in your project, for example `MyProjectEditor`.
 
    ```powershell
-   $unrealBuild = 'C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat'
-   $testProject = 'C:\Users\Rus\Documents\Unreal Projects\TestProject\TestProject.uproject'
-   & $unrealBuild TestProjectEditor Win64 Development "-Project=$testProject" -WaitMutex -NoHotReloadFromIDE
+   $ueBuild = 'C:\Program Files\Epic Games\UE_5.8\Engine\Build\BatchFiles\Build.bat'
+   $projectFile = 'C:\Projects\MyProject\MyProject.uproject'
+   & $ueBuild MyProjectEditor Win64 Development "-Project=$projectFile" -WaitMutex -NoHotReloadFromIDE
    ```
 
-   Для другого C++ проекта подставьте его путь к `.uproject`, имя цели из файла `Source/*Editor.Target.cs` и путь к используемой версии Unreal Engine.
+4. Open the project, enable **Mixamo Importer** under **Edit → Plugins** if needed, and restart the editor.
 
-4. Откройте проект. Если плагин отключён, включите **Mixamo Importer** через **Edit → Plugins** и перезапустите редактор. В `TestProject` он уже включён в дескрипторе проекта.
-5. Откройте **Tools → FBX Browser**. Рядом с полем **Папка в Content Browser** должна появиться кнопка **Выбрать папку**. Начальный путь для импорта в этой вкладке — `/Game/AnimConverted`.
+## Browse and import FBX files
 
-### Обновление и восстановление Live Coding
+1. Open **Tools → FBX Browser** and click **Choose FBX Folder**.
+2. Enter part of a filename in **Search FBX filenames**. The browser also extracts up to 16 frequent tags from filenames. Click a tag to apply it alongside your search and click it again to clear it.
+3. Select a file and preview it with playback, scrubbing, or **Autoplay**. Use **UE4 Mannequin** to switch between the mannequin and the source skeleton.
+4. Choose a **Content Browser Folder** or type a project path. The default is `/Game/AnimConverted`. For an animation-only FBX, select a **Compatible Skeleton**.
+5. Click **Import Selected FBX** to import the whole file. For a file with multiple clips, the plugin creates a subfolder named after the FBX.
 
-Для обновления закройте редактор, обновите файлы плагина в `Plugins/MixamoImporter` и снова соберите цель редактора принимающего проекта. Папки `Binaries` и `Intermediate` создаются этой сборкой. При установке из исходников оставьте их генерацию UnrealBuildTool.
+## Import and retarget in batches
 
-Если при обновлении Live Coding выдаёт `LNK2011` и в логе путь к патчу указывает на другой проект или временный хост, закройте редактор и удалите только `Binaries` и `Intermediate` внутри `<Проект>/Plugins/MixamoImporter`. Затем выполните полную сборку цели редактора, откройте проект и запустите Live Coding через **Ctrl+Alt+F11**. Результат проверьте в **Live Coding Console**.
+- In **Tools → Mixamo Importer**, add a Mixamo character downloaded **With Skin**, or select an existing skeleton. Add the animation FBXs downloaded **Without Skin**, choose a destination under `/Game`, and click **Import**. The importer skips existing assets, so you can resume a canceled batch with the same destination and skeleton.
+- To retarget, select imported Animation Sequences in the Content Browser and open **Tools → Mixamo Retarget**. Choose the source and target Skeletal Meshes, optionally supply an IK Retargeter, and click **Check Chains**. Choose the output folder and click **Retarget Animations**.
 
-## Пакетный импорт FBX
+## Update the plugin
 
-1. Откройте **Tools → Mixamo Importer**.
-2. Выберите одного персонажа Mixamo в FBX с параметром **With Skin** или укажите готовый **Skeleton**. Для клипов этого персонажа выберите в Mixamo **Without Skin**.
-3. Выберите один или несколько FBX анимаций, укажите папку в `/Game` и нажмите **Импортировать**. Для нескольких персонажей повторите импорт с отдельной папкой для каждого.
+Close the editor before replacing plugin sources, then build your project's editor target again. Keep each project's generated `Binaries` and `Intermediate` local to that project.
 
-Успешные ассеты сохраняются автоматически. Отчёт показывает итог по каждому файлу и пути созданных ассетов. Занятые имена пропускаются. После успешного импорта персонажа окно переключается на его Skeleton. Если вы отменили пакет, нажмите **Импортировать** ещё раз в том же окне. Готовые клипы будут пропущены, остальные сохранятся на выбранном скелете. Если вы открыли новое окно и FBX персонажа уже импортирован, выберите его Skeleton через поле готового скелета и запустите импорт новых клипов.
+If Live Coding reports `LNK2011` and the patch path points to another project or a temporary build host, close the editor and clear the generated `Binaries` and `Intermediate` folders inside the installed plugin. Rebuild the editor target and reopen the project before retrying Live Coding.
 
-## Пакетный ретаргетинг на манекен Unreal
+## Development
 
-1. Выделите в Content Browser импортированные `Animation Sequence` одного персонажа Mixamo.
-2. Откройте **Tools → Mixamo Retarget**. Если изменили выделение, нажмите **Взять выделение из Content Browser**.
-3. Укажите исходный **Skeletal Mesh** Mixamo, например `Y_Bot`. В поле целевого **Skeletal Mesh** выберите Manny, Quinn или `SK_Mannequin` из `/Game/AnimStarterPack/UE4_Mannequin/Mesh`.
-4. При необходимости выберите свой **IK Retargeter** с настроенной позой и соответствиями для скелетов этой пары. Пустое поле включает автоматическую настройку.
-5. Нажмите **Проверить цепочки**, чтобы посмотреть пары «цель ← источник» до создания клипов. Полнотелый перенос требует активных FK-соответствий для целевых цепочек `Spine`, `LeftArm`, `RightArm`, `LeftLeg`, `RightLeg`. Остальные цепочки видны в отчёте и могут быть пропущены.
-6. Выберите папку в `/Game` и нажмите **Перенести анимации**. Плагин повторно проверяет соответствия перед экспортом.
-
-В автоматическом режиме плагин подготавливает временные IK Rig и IK Retargeter для выбранной пары. Новые клипы сохраняются с суффиксом имени целевого меша, например `Walk_Forward_SKM_Manny`. Имена, уже занятые в папке назначения, пропускаются. Ассеты с другим исходным скелетом помечаются ошибкой в отчёте. Настройка Root Motion и контакт стоп оцениваются отдельно.
-
-## План разработки
-
-- [x] Сохранять выбранный Skeleton после импорта персонажа, проверять полнотелые FK-цепочки перед экспортом и принимать готовый IK Retargeter.
-
-- [x] Согласовать базовый сценарий и проверить публичные API Interchange в заголовках UE 5.8.3.
-- [x] Собрать минимальный плагин и провести импорт YBot и двух клипов в изолированном проекте.
-- [x] Добавить окно для выбора персонажа, готового Skeleton, пакета клипов и папки назначения.
-- [x] Проверить в Automation отсутствие перезаписи при повторном запуске и загрузку созданных ассетов в новом процессе редактора.
-- [ ] Проверить вручную выбор FBX в системном диалоге и воспроизведение клипов в окне предпросмотра Unreal.
-- [ ] Добавить отдельную FBX-фикстуру с несовместимой иерархией и автоматическую проверку отказа.
-- [ ] Проверить исходный пакет на других версиях UE5 по той же матрице.
-- [x] Добавить отдельную команду ретаргетинга Mixamo на Manny или Quinn. Создавать временные IK Rig и IK Retargeter, экспортировать копии без перезаписи, проверять движение на целевых костях и повторный запуск.
-- [ ] Отдельно спроектировать явный повторный импорт, ретаргетинг на ALS и обработку Root Motion.
-
-## FBX Browser
-
-1. Откройте **Tools → FBX Browser** и выберите папку на диске. В общем списке отображаются FBX из выбранной папки и всех её подпапок. Относительные пути помогают различать одноимённые файлы.
-2. В поле **Поиск по имени FBX** введите часть имени файла. Регистр букв не важен. Под поиском появляются до 16 самых частых тегов из имён FBX. Например, `IdleTurnLeft.fbx` даёт `idle`, `turn` и `left`. Нажмите на тег, чтобы дополнить поиск, и нажмите на него снова, чтобы убрать этот фильтр.
-3. Выберите файл. FBX Browser переносит позу распознанного скелета на комплектный **UE4 SK_Mannequin** из Animation Starter Pack, включая FBX Without Skin. Снимите флажок **Манекен UE4**, чтобы увидеть исходные кости. Для файла с анимацией доступны воспроизведение, пауза и перемотка. Флажок **Автовоспроизведение** запускает текущий клип и автоматически запускает следующий выбранный файл или клип. В списке клипов указаны имя и длительность каждого клипа.
-4. Нажмите **Выбрать папку** рядом с полем **Папка в Content Browser** и выберите папку проекта. Путь можно также ввести вручную. По умолчанию используется `/Game/AnimConverted`. Для клипов без меша выберите совместимый **Skeleton**. Нажмите **Импортировать выбранный FBX**. Кнопка передаёт Interchange весь выбранный файл, а переключатель клипов управляет предпросмотром. Для FBX с несколькими клипами создаётся подпапка с именем файла.
-
-Предпросмотр использует FBX SDK и IK Retargeter из поставки Unreal Engine. Меш, скелет, материалы и текстуры манекена входят в контент плагина. Вкладка создаёт ассеты проекта только по команде импорта. Для проверки деформации самого меша из FBX можно открыть импортированный ассет в редакторе анимаций Unreal.
-
-## Решения
-
-- Один C++ модуль типа Editor. Настройки Interchange изолированы в `MixamoImport.cpp`. Каждый файл получает отдельный экземпляр пайплайна. Настройки проекта и консольные переменные не меняются.
-- FBX With Skin импортирует персонажа и создаёт Skeletal Mesh и Skeleton. FBX Without Skin импортирует только клип и использует явно переданный Skeleton.
-- Проверяем занятые имена по результатам Asset Registry и наличию пакета на диске. Отключаем замену внутри Interchange. Ошибки клипов попадают в отчёт, и пакет переходит к следующим файлам.
-- При частичном результате Interchange показывает созданные им пути. Плагин не сохраняет такие пакеты автоматически.
-- Для тестов используются отдельный проект и локальные FBX. Исходные ассеты Mixamo и результаты сборки в Git не добавляются.
-- Ретаргетинг использует публичный пакетный экспорт Epic. Один временный ретаргетер обслуживает одну пару мешей на весь пакет. IK Rig назначаются также операциям стека, после чего проверяется сопоставление цепочек FK и выравнивается целевая поза.
-- При ревью в браузере DeepSeek, Groq и Grok согласились с временным ретаргетером. Для проверки выбраны ходьба, движение костей руки и ноги и повторный запуск. Имена методов сверены с заголовками UE 5.8.3.
-
-## Как повторить проверки
-
-В редакторском проекте с включённым плагином запустите `Automation RunTests MixamoImporter` из Output Log. Для интеграционного сценария до запуска редактора задайте переменные среды `MIXAMO_TEST_MODEL`, `MIXAMO_TEST_CLIP_A` и `MIXAMO_TEST_CLIP_B` с полными путями к персонажу и двум FBX-клипам. Запускайте этот сценарий в тестовом проекте. Ассеты создаются в новой папке `/Game/MixamoAutomation_…`.
-
-Чтобы проверить загрузку с диска, задайте `MIXAMO_TEST_RELOAD` со значением этой папки в Content Browser, перезапустите тестовый редактор и запустите `Automation RunTests MixamoImporter.Reload`. При проверке по логу смотрите статус каждого теста. Код завершения редактора сам по себе не подтверждает успех тестов.
-
-Проверка ретаргетинга использует меш YBot, два уже импортированных клипа ходьбы и меши Manny и Quinn из шаблона Third Person. Перед запуском тестового редактора укажите пути объектов в следующих переменных среды.
-
-| Переменная | Объект |
-| --- | --- |
-| `MIXAMO_TEST_RETARGET_MESH` | Исходный Skeletal Mesh |
-| `MIXAMO_TEST_RETARGET_MANNY` | Manny |
-| `MIXAMO_TEST_RETARGET_QUINN` | Quinn |
-| `MIXAMO_TEST_RETARGET_WALK_A` | Клип Walk Forward |
-| `MIXAMO_TEST_RETARGET_WALK_B` | Клип Walk Back |
-
-Запустите `Automation RunTests MixamoImporter.Retarget.Mannequins`. Тест сохраняет копии в новой папке `/Game/MixamoRetargetTest_…`. Проверяются ссылки на целевой Skeleton, длительность, изменение вращения костей руки и ноги, повторы и клип с неверным скелетом.
-
-## Журнал проверок
-
-| Дата | Среда | Что проверили | Результат |
-| --- | --- | --- | --- |
-| 2026-12-04 | UE 5.8.3, Windows x64 | Заголовки Interchange | Подтверждены `OverridePipelines`, `DestinationName` и `bReplaceExisting`. |
-| 2026-12-04 | UE 5.8.3, Win64 Development Editor | Сборка и вход в окно плагина | Модуль собрался, зарегистрированная вкладка открылась в Automation. |
-| 2026-12-04 | UE 5.8.3, Windows x64 | YBot, Walk Forward и Walk Back | Ассеты сохранены. Оба клипа имеют ключи, используют тот же Skeleton и загружаются после перезапуска. Повторный запуск пропускает существующие ассеты. |
-| 2026-12-04 | UE 5.8.3, Windows x64 | Ошибочный ввод | Отсутствующий FBX и отсутствующий скелет дают диагностику. |
-| 2026-12-04 | UE 5.8.3, Windows x64 | YBot → Manny и Quinn, два клипа на каждый меш | Четыре новых ассета сохранены. Длительность и скелеты проверены. У костей руки и ноги меняются вращения. Повторы пропущены, клип с неверным скелетом отклонён. |
-| 2026-12-04 | UE 5.8.3, MyTestProject | Y_Bot → SK_Mannequin из Animation Starter Pack | Через окно Mixamo Retarget сохранены Standard Walk и Unarmed Walk Back в /Game/Mixamo/Retargeted. Оба ассета используют UE4_Mannequin_Skeleton. |
-| 2026-12-05 | UE 5.8.3, Win64 Development Editor | FBX Browser и манекен | Сборка прошла. Все семь тестов Automation прошли с локальными ассетами и FBX. |
-| 2026-12-05 | UE 5.8.3, Win64 Development Editor | Комплектный UE4 SK_Mannequin | Все восемь тестов Automation прошли. Проверены загрузка меша и материалов из плагина, движение костей от FBX Without Skin и возврат позы при перемотке. |
-| 2026-12-05 | UE 5.8.3, Win64 Development Editor | Продолжение пакета и проверка IK Retargeter | Все 9 тестов Automation прошли с локальными FBX и ассетами. ResumeBatch повторно запустил импорт в том же окне, пропустил готовый клип и сохранил второй. Проверены перенос с заданным ретаргетером, переставленные местами меши, отключённый FK ноги и отсутствие соответствия LeftLeg. |
-| 2026-12-06 | UE 5.8.3, Win64 Development Editor | Выбор папки в FBX Browser | Сборка BuildPlugin и три теста `MixamoImporter.FbxBrowser` прошли. Клик по новой кнопке вручную не проверялся. |
-| 2026-12-06 | UE 5.8.3, Win64 Development Editor | Поиск и теги в FBX Browser | Сборка и четыре теста `MixamoImporter.FbxBrowser` прошли. В тестовом редакторе тег `turn` оставил два файла из четырёх, а поиск `LEF` поверх тега оставил только `IdleTurnLeft.fbx`. Дополнительные сценарии Automation с FBX из переменных среды пропущены. |
-
-Набор `MixamoImporter.FbxBrowser` проверяет два клипа в одном FBX, повторный импорт, преобразование Y-up и метров в Z-up и сантиметры, а также сброс предпросмотра при ошибке чтения. С заданными `MIXAMO_TEST_MODEL` и `MIXAMO_TEST_CLIP_A` тест проверяет предпросмотр персонажа и клипа без меша, распознавание суставов для манекена, отсутствие изменений в `Content`, Asset Registry и списке изменённых пакетов, обязательный Skeleton и совпадение длительности и движения суставов с импортом.
-
-Редактор записал предупреждения о скопированных метаданных Interchange и отсутствии дополнительных animation curves в клипах ходьбы. Треки костей и сохранение проверены автоматикой. Плечи, контакты стоп и Root Motion визуально не проверялись.
-
-Для изолированной проверки использован `-ddc=InstalledNoZenLocalFallback`, поскольку тестовый редактор не смог подключиться к локальному Zen DDC. Параметр передавался только в командной строке тестового процесса.
-
-Справка Epic Games — [IK Retarget Batch Operation](https://dev.epicgames.com/documentation/unreal-engine/API/Plugins/IKRigEditor/UIKRetargetBatchOperation?application_version=5.8), [параметры Interchange](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/InterchangeEngine/FImportAssetParameters?application_version=5.8), [импорт анимаций](https://dev.epicgames.com/documentation/unreal-engine/interchange-import-reference-in-unreal-engine?application_version=5.8).
-
-Проверка 2026-12-05 после ревью: добавлена проверка существования назначенных цепочек в IK Rig и защита настройки от пустых объектов. Сборка UE 5.8.3 Win64 Development Editor прошла. Тест MixamoImporter.Retarget.Mannequins прошёл с YBot, Manny и Quinn, включая новое устаревшее соответствие MissingSourceChain. Полный набор из девяти тестов подтверждён предыдущим прогоном, после этого исправления повторён тест ретаргетинга.
-
-Повторная проверка 2026-12-05 в UE 5.8.3 Win64. Все 9 тестов прошли с локальными ассетами. Для проверки кнопки отмены запустите тестовый редактор с графическим интерфейсом и параметром `-MixamoTestCancelUI`, затем выполните `Automation RunTests MixamoImporter.ResumeBatch` с указанными выше FBX. После сохранения первого клипа тест программно нажимает кнопку в окне прогресса Slate. Повторный запуск в той же панели пропускает первый клип и сохраняет второй.
+Run `Automation RunTests MixamoImporter` in the Unreal Editor Output Log. See [development notes](docs/development-notes.md) for the test matrix, test asset configuration, and known validation limits.
