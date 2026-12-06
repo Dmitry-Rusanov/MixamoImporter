@@ -1,3 +1,4 @@
+#include "MixamoFbxBrowserSearch.h"
 #include "MixamoFbxPreview.h"
 
 #include "MixamoImport.h"
@@ -30,9 +31,12 @@
 #include "Widgets/Input/SComboButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
+#include "Widgets/Input/SSearchBox.h"
 #include "Widgets/Input/SSlider.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SScrollBox.h"
+#include "Widgets/Layout/SWrapBox.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SCompoundWidget.h"
@@ -270,18 +274,55 @@ public:
                     SNew(SHorizontalBox)
                     + SHorizontalBox::Slot().FillWidth(0.32f).Padding(0, 0, 8, 0)
                     [
-                        SAssignNew(FileList, SListView<FItem>)
-                        .ListItemsSource(&Files)
-                        .SelectionMode(ESelectionMode::Single)
-                        .OnGenerateRow_Lambda([](FItem Item, const TSharedRef<STableViewBase>& Owner)
-                        {
-                            const FText Path = FText::FromString(*Item);
-                            return SNew(STableRow<FItem>, Owner)
+                        SNew(SVerticalBox)
+                        + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
+                        [
+                            SNew(SSearchBox)
+                            .HintText(LOCTEXT("SearchFiles", "Поиск по имени FBX"))
+                            .OnTextChanged_Lambda([this](const FText& Text)
+                            {
+                                SearchText = Text.ToString();
+                                ApplyFilters();
+                            })
+                        ]
+                        + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
+                        [
+                            SNew(SBox)
+                            .MaxDesiredHeight(112)
                             [
-                                SNew(STextBlock).Text(Path).ToolTipText(Path).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
-                            ];
-                        })
-                        .OnSelectionChanged(this, &SFbxBrowser::OpenFile)
+                                SNew(SScrollBox)
+                                + SScrollBox::Slot()
+                                [
+                                    SAssignNew(TagList, SWrapBox)
+                                    .UseAllottedSize(true)
+                                    .InnerSlotPadding(FVector2D(4, 4))
+                                ]
+                            ]
+                        ]
+                        + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 5)
+                        [
+                            SNew(STextBlock)
+                            .Text(LOCTEXT("NoSearchResults", "Подходящих файлов FBX нет."))
+                            .Visibility_Lambda([this]
+                            {
+                                return !Files.IsEmpty() && VisibleFiles.IsEmpty() ? EVisibility::Visible : EVisibility::Collapsed;
+                            })
+                        ]
+                        + SVerticalBox::Slot().FillHeight(1)
+                        [
+                            SAssignNew(FileList, SListView<FItem>)
+                            .ListItemsSource(&VisibleFiles)
+                            .SelectionMode(ESelectionMode::Single)
+                            .OnGenerateRow_Lambda([](FItem Item, const TSharedRef<STableViewBase>& Owner)
+                            {
+                                const FText Path = FText::FromString(*Item);
+                                return SNew(STableRow<FItem>, Owner)
+                                [
+                                    SNew(STextBlock).Text(Path).ToolTipText(Path).OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+                                ];
+                            })
+                            .OnSelectionChanged(this, &SFbxBrowser::OpenFile)
+                        ]
                     ]
                     + SHorizontalBox::Slot().FillWidth(0.68f)
                     [
@@ -442,6 +483,10 @@ private:
             Desktop && Desktop->OpenDirectoryDialog(FSlateApplication::Get().FindBestParentWindowHandleForDialogs(nullptr),
                 LOCTEXT("FolderDialog", "Выберите папку с FBX").ToString(), Folder.IsEmpty() ? FPaths::ProjectDir() : Folder, Chosen))
         {
+            if (Folder != Chosen)
+            {
+                ActiveTag.Reset();
+            }
             Folder = MoveTemp(Chosen);
             Refresh();
         }
@@ -473,8 +518,9 @@ private:
                 Replacement = Added;
             }
         }
-        FileList->RequestListRefresh();
-        if (Replacement)
+        RebuildTags();
+        ApplyFilters();
+        if (Replacement && VisibleFiles.Contains(Replacement))
         {
             FileList->SetSelection(Replacement);
         }
@@ -482,6 +528,80 @@ private:
         {
             Report->SetText(LOCTEXT("EmptyFolder", "В выбранной папке и её подпапках нет файлов FBX."));
         }
+    }
+
+    void RebuildTags()
+    {
+        TMap<FString, int32> Counts;
+        for (const FItem& File : Files)
+        {
+            for (const FString& FilenameTag : ExtractFilenameTags(*File))
+            {
+                ++Counts.FindOrAdd(FilenameTag);
+            }
+        }
+
+        TArray<FString> Tags;
+        Counts.GetKeys(Tags);
+        Tags.Sort([&Counts](const FString& A, const FString& B)
+        {
+            const int32 CountA = Counts.FindChecked(A);
+            const int32 CountB = Counts.FindChecked(B);
+            return CountA == CountB ? A < B : CountA > CountB;
+        });
+
+        constexpr int32 MaxVisibleTags = 16;
+        Tags.SetNum(FMath::Min(Tags.Num(), MaxVisibleTags));
+        if (!Tags.Contains(ActiveTag))
+        {
+            ActiveTag.Reset();
+        }
+
+        TagList->ClearChildren();
+        for (const FString& FilenameTag : Tags)
+        {
+            TagList->AddSlot()
+            [
+                SNew(SCheckBox)
+                .Style(FAppStyle::Get(), "ToggleButtonCheckbox")
+                .IsChecked_Lambda([this, FilenameTag]
+                {
+                    return ActiveTag == FilenameTag ? ECheckBoxState::Checked : ECheckBoxState::Unchecked;
+                })
+                .OnCheckStateChanged_Lambda([this, FilenameTag](ECheckBoxState State)
+                {
+                    ActiveTag = State == ECheckBoxState::Checked ? FilenameTag : FString();
+                    ApplyFilters();
+                })
+                [
+                    SNew(STextBlock).Text(FText::FromString(FilenameTag))
+                ]
+            ];
+        }
+    }
+
+    void ApplyFilters()
+    {
+        if (!FileList)
+        {
+            return;
+        }
+
+        VisibleFiles.Reset(Files.Num());
+        for (const FItem& File : Files)
+        {
+            if (MatchesFilename(*File, SearchText, ActiveTag))
+            {
+                VisibleFiles.Add(File);
+            }
+        }
+
+        const TArray<FItem> Selected = FileList->GetSelectedItems();
+        if (!Selected.IsEmpty() && !VisibleFiles.Contains(Selected[0]))
+        {
+            FileList->ClearSelection();
+        }
+        FileList->RequestListRefresh();
     }
 
     void OpenFile(FItem Item, ESelectInfo::Type)
@@ -606,11 +726,15 @@ private:
 
     FString Folder;
     FString Filename;
+    FString SearchText;
+    FString ActiveTag;
     FPreview Preview;
     FUE4PreviewPose UE4Pose;
     TArray<FItem> Files;
+    TArray<FItem> VisibleFiles;
     TArray<FItem> Takes;
     TSharedPtr<SListView<FItem>> FileList;
+    TSharedPtr<SWrapBox> TagList;
     TSharedPtr<SComboBox<FItem>> TakePicker;
     TSharedPtr<SSkeletonPreview> Viewport;
     TSharedPtr<SBox> MeshSlot;

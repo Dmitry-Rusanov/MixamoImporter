@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "MixamoFbxBrowserSearch.h"
 #include "MixamoFbxPreview.h"
 #include "MixamoImport.h"
 #include "MixamoUE4PreviewPose.h"
@@ -112,6 +113,24 @@ TSet<FSoftObjectPath> RegisteredAssets()
     }
     return Result;
 }
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMixamoFbxBrowserSearch, "MixamoImporter.FbxBrowser.Search",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FMixamoFbxBrowserSearch::RunTest(const FString& Parameters)
+{
+    using namespace MixamoFbxBrowser;
+    const FString Path = TEXT("Crouch/IdleTurnLeft_LOOK-Jog2Jog.fbx");
+    const TArray<FString> ExpectedTags = { TEXT("idle"), TEXT("turn"), TEXT("left"), TEXT("look"), TEXT("jog") };
+    TestTrue(TEXT("Tags split on case transitions, separators and numbers"), ExtractFilenameTags(Path) == ExpectedTags);
+    TestTrue(TEXT("Substring ignores case and surrounding whitespace"), MatchesFilename(Path, TEXT("  TURNl  "), FString()));
+    TestFalse(TEXT("Parent folders and extensions are excluded from search"), MatchesFilename(Path, TEXT("crouch"), FString())
+        || MatchesFilename(Path, TEXT(".fbx"), FString()));
+    TestTrue(TEXT("Substring and exact tag can match together"), MatchesFilename(Path, TEXT("urn"), TEXT("look")));
+    TestFalse(TEXT("A tag must match a whole word"), MatchesFilename(TEXT("Return.fbx"), TEXT("urn"), TEXT("turn")));
+    TestFalse(TEXT("Both active filters must match"), MatchesFilename(Path, TEXT("walk"), TEXT("turn")));
+    return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMixamoFbxPreviewTakes, "MixamoImporter.FbxBrowser.TakesAndAxes",
