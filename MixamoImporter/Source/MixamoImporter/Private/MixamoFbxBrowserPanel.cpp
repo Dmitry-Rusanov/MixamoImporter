@@ -354,7 +354,7 @@ public:
                             [
                                 SNew(SCheckBox)
                                 .IsEnabled_Lambda([this] { return MeshViewport && UE4Pose.IsReady(); })
-                                .ToolTipText(LOCTEXT("MannequinTip", "Uses the UE4 Mannequin from the Animation Starter Pack installed in this project."))
+                                .ToolTipText(LOCTEXT("MannequinTip", "Uses the UE4 Mannequin installed locally in the plugin or in the project's Animation Starter Pack."))
                                 .IsChecked_Lambda([this] { return ShowsMesh() ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
                                 .OnCheckStateChanged_Lambda([this](ECheckBoxState State)
                                 {

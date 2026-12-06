@@ -21,6 +21,12 @@ struct FUE4PreviewPose::FState
 
 USkeletalMesh* LoadUE4Mannequin()
 {
+    if (USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr,
+        TEXT("/MixamoImporter/UE4_Mannequin/Mesh/SK_Mannequin.SK_Mannequin"), nullptr, LOAD_NoWarn | LOAD_Quiet))
+    {
+        return Mesh;
+    }
+
     return LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/AnimStarterPack/UE4_Mannequin/Mesh/SK_Mannequin.SK_Mannequin"),
         nullptr, LOAD_NoWarn | LOAD_Quiet);
 }

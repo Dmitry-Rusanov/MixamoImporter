@@ -296,22 +296,22 @@ bool FMixamoFbxPreviewReadOnly::RunTest(const FString& Parameters)
     return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMixamoProjectUE4Mannequin, "MixamoImporter.FbxBrowser.ProjectUE4Mannequin",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMixamoUE4Mannequin, "MixamoImporter.FbxBrowser.UE4Mannequin",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FMixamoProjectUE4Mannequin::RunTest(const FString& Parameters)
+bool FMixamoUE4Mannequin::RunTest(const FString& Parameters)
 {
     using namespace MixamoFbxBrowser;
     USkeletalMesh* Mesh = LoadUE4Mannequin();
     if (!Mesh)
     {
-        AddInfo(TEXT("Install the Animation Starter Pack in the project to exercise mannequin preview."));
+        AddInfo(TEXT("Install the UE4 Mannequin locally in the plugin or in the project to exercise mannequin preview."));
         return true;
     }
-    TestNotNull(TEXT("The project mannequin has a skeleton"), Mesh->GetSkeleton());
+    TestNotNull(TEXT("The mannequin has a skeleton"), Mesh->GetSkeleton());
     for (const FSkeletalMaterial& Slot : Mesh->GetMaterials())
     {
-        TestNotNull(TEXT("The project mannequin material loads"), Slot.MaterialInterface.Get());
+        TestNotNull(TEXT("The mannequin material loads"), Slot.MaterialInterface.Get());
     }
 
     const FString Filename = FPlatformMisc::GetEnvironmentVariable(TEXT("MIXAMO_TEST_CLIP_A"));
