@@ -63,7 +63,3 @@ FBX Browser first checks the plugin. If its local copy is missing, it checks `/G
 Close the editor before replacing plugin sources, then build your project's editor target again. Keep each project's generated `Binaries` and `Intermediate` local to that project.
 
 If Live Coding reports `LNK2011` and the patch path points to another project or a temporary build host, close the editor and clear the generated `Binaries` and `Intermediate` folders inside the installed plugin. Rebuild the editor target and reopen the project before retrying Live Coding.
-
-## Development
-
-Run `Automation RunTests MixamoImporter` in the Unreal Editor Output Log. See [development notes](docs/development-notes.md) for the test matrix, test asset configuration, and known validation limits.
