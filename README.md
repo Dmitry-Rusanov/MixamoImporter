@@ -40,9 +40,18 @@ Tested with **Unreal Engine 5.8.3 on Windows x64**. You need a C++ toolchain and
 
 ### Optional mannequin preview
 
-FBX Browser first checks for a locally installed mannequin at `Plugins/MixamoImporter/Content/UE4_Mannequin/Mesh/SK_Mannequin.uasset`. That installation includes the mesh, skeleton, materials, and textures.
+The public repository omits the original Animation Starter Pack `.uasset` files. Sections 3 and 4 of the [Epic Content License Agreement](https://www.unrealengine.com/eula/content) restrict public redistribution of the pack's source assets. You can install your own copy locally for use in Unreal Engine.
 
-On a fresh clone, add Epic's [Animation Starter Pack](https://www.fab.com/listings/98ff449d-79db-4f54-9303-75486c4fb9d9) to the Unreal project through Fab. FBX Browser uses the mannequin at `/Game/AnimStarterPack/UE4_Mannequin/Mesh/SK_Mannequin` when the local plugin installation has no mannequin. Source-skeleton preview works without either installation.
+#### One-time setup inside the plugin
+
+1. Enable Mixamo Importer in a setup project and add Epic's [Animation Starter Pack](https://www.fab.com/listings/98ff449d-79db-4f54-9303-75486c4fb9d9) through Fab.
+2. In the Unreal Content Browser, turn on **Settings → Show Plugin Content** and open the Sources panel. Drag the entire `Content/AnimStarterPack/UE4_Mannequin` folder into the **Mixamo Importer** plugin content root and choose **Move Here**. Moving it in the editor updates Unreal's asset references. See [Epic's guide to moving assets into a plugin](https://dev.epicgames.com/community/learning/tutorials/Y5Zm/creating-a-content-only-plugin-in-unreal-engine).
+3. Save all assets and fix up redirectors in the original `AnimStarterPack` folder. Check that the mesh is at `<Project>/Plugins/MixamoImporter/Content/UE4_Mannequin/Mesh/SK_Mannequin.uasset`. Keep the whole `UE4_Mannequin` folder with its skeleton, materials, and textures. See [Epic's redirector documentation](https://dev.epicgames.com/documentation/unreal-engine/asset-redirectors-in-unreal-engine).
+4. Open **Tools → FBX Browser**, select a compatible FBX, and check **UE4 Mannequin**.
+
+Keep this prepared local copy of `MixamoImporter` and reuse the whole plugin folder in your other projects. The mannequin travels with the plugin, so those projects need no separate Fab installation. Preserve `Content/UE4_Mannequin` when updating the plugin sources.
+
+FBX Browser first checks the plugin. If its local copy is missing, it checks `/Game/AnimStarterPack/UE4_Mannequin/Mesh/SK_Mannequin` for an existing project installation. Source-skeleton preview works without either installation.
 
 ## Import and retarget in batches
 
