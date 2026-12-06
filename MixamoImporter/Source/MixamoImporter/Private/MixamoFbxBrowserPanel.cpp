@@ -6,14 +6,18 @@
 #include "AssetRegistry/AssetData.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/PoseableMeshComponent.h"
+#include "ContentBrowserModule.h"
 #include "DesktopPlatformModule.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/TextureCube.h"
 #include "Framework/Application/SlateApplication.h"
 #include "HAL/FileManager.h"
+#include "IContentBrowserSingleton.h"
 #include "IDesktopPlatform.h"
+#include "Misc/NamePermissionList.h"
 #include "Misc/Paths.h"
 #include "Misc/App.h"
+#include "Modules/ModuleManager.h"
 #include "PreviewScene.h"
 #include "PropertyCustomizationHelpers.h"
 #include "Rendering/DrawElements.h"
@@ -23,6 +27,7 @@
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SComboBox.h"
+#include "Widgets/Input/SComboButton.h"
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
 #include "Widgets/Input/SSlider.h"
@@ -378,7 +383,20 @@ public:
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 4)
                 [
-                    SAssignNew(Destination, SEditableTextBox).Text(FText::FromString(TEXT("/Game/Mixamo")))
+                    SNew(SHorizontalBox)
+                    + SHorizontalBox::Slot().FillWidth(1)
+                    [
+                        SAssignNew(Destination, SEditableTextBox).Text(FText::FromString(TEXT("/Game/AnimConverted")))
+                    ]
+                    + SHorizontalBox::Slot().AutoWidth().Padding(8, 0, 0, 0)
+                    [
+                        SAssignNew(DestinationPicker, SComboButton)
+                        .OnGetMenuContent(this, &SFbxBrowser::MakeDestinationPicker)
+                        .ButtonContent()
+                        [
+                            SNew(STextBlock).Text(LOCTEXT("ChooseDestination", "Выбрать папку"))
+                        ]
+                    ]
                 ]
                 + SVerticalBox::Slot().AutoHeight().Padding(0, 0, 0, 4)
                 [
@@ -597,7 +615,32 @@ private:
     TSharedPtr<SSkeletonPreview> Viewport;
     TSharedPtr<SBox> MeshSlot;
     TSharedPtr<SUE4MeshViewport> MeshViewport;
+    TSharedRef<SWidget> MakeDestinationPicker()
+    {
+        FPathPickerConfig Config;
+        Config.bAllowReadOnlyFolders = false;
+        Config.bAllowContextMenu = false;
+        Config.bShowFavorites = false;
+        Config.CustomFolderPermissionList = MakeShared<FPathPermissionList>();
+        Config.CustomFolderPermissionList->AddAllowListItem(FName(TEXT("MixamoFbxBrowser")), TEXT("/Game"));
+        Config.OnPathSelected = FOnPathSelected::CreateSP(this, &SFbxBrowser::SelectDestination);
+
+        return SNew(SBox)
+            .WidthOverride(320)
+            .HeightOverride(320)
+            [
+                FModuleManager::LoadModuleChecked<FContentBrowserModule>("ContentBrowser").Get().CreatePathPicker(Config)
+            ];
+    }
+
+    void SelectDestination(const FString& Path)
+    {
+        Destination->SetText(FText::FromString(Path));
+        DestinationPicker->SetIsOpen(false);
+    }
+
     TSharedPtr<SEditableTextBox> Destination;
+    TSharedPtr<SComboButton> DestinationPicker;
     TSharedPtr<SMultiLineEditableTextBox> Report;
     TWeakPtr<FActiveTimerHandle> Timer;
     FSoftObjectPath SkeletonPath;
